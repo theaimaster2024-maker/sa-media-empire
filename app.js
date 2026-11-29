@@ -138,11 +138,14 @@ async function route(){
   if(!user)return;
   if(typeof ownerDoc!=='undefined'&&ownerDoc.dirty&&$('#owner-doc-editor'))await saveOwnerDocument();
   const [pg,arg]=(location.hash.replace(/^#\/?/,'')||'').split('/');
+  if(pg==='hisab-ai'&&isOwner()&&typeof renderHisabSolo==='function'){document.body.classList.add('solo');document.body.classList.remove('pg-hisab');document.title='Hisab AI · SA Media Empire';document.querySelectorAll('dialog[open]').forEach(d=>d.close());return renderHisabSolo()}
+  document.body.classList.remove('solo');
   let key=PAGES[pg]?pg:pg==='channel'?'channels':(isOwner()?'dashboard':'uploads');
   if(!canSee(PAGES[key])){$('#view').innerHTML=`<div class="blocked glass"><h1>This page is owner-only</h1><p>Your account can use the Video upload board and Voice. Finance and private notes are for the owner.</p><a class="btn btn-primary" href="#/uploads" style="margin-right:8px">Go to Video upload</a><button class="btn btn-ghost" onclick="$('#logout').click()">Sign out</button></div>`;return}
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.pg===key));
   document.querySelectorAll('dialog[open]').forEach(d=>d.close());  document.body.classList.remove('nav-open');window.scrollTo(0,0);
   document.title=(pg==='channel'&&arg?chName(arg):PAGES[key].t)+' · SA Media Empire';
+  document.body.classList.toggle('pg-hisab',key==='hisab');
   const v=$('#view');
   try{
     if(pg==='channel'&&arg)return renderChannel(arg);

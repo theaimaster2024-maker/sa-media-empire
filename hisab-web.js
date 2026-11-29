@@ -48,20 +48,22 @@ function hcRich(text){
 /* Hisab — the owner's phone money tracker, inside SA Media (owner-only).
    Data: hisab_accounts / hisab_txns / hisab_debts, synced by the Hisab Android app.
    Business rows from the phone arrive in finance_income / finance_expenses as pending (origin='hisab') and wait for approval. */
-const H={max:false,tab:localStorage.getItem('hisab-tab')||'personal',acc:[],tx:[],debts:[],chat:[],loaded:false,f:'all',q:'',hide:localStorage.getItem('hisab-hide')==='1',busy:false,img:null};
+const H={max:false,tab:localStorage.getItem('hisab-tab')||'personal',acc:[],tx:[],debts:[],shares:[],marks:[],chat:[],loaded:false,f:'all',q:'',hide:localStorage.getItem('hisab-hide')==='1',busy:false,img:null};
 const OWNER_MONEY={owner_salary:'Owner salary',partner_share:'Partner share',owner_loan:'Loan to owner',owner_withdrawal:'Owner withdrawal',owner_invest:'Owner put money in',loan_repay:'Owner paid loan back'};
 const DEBT_SIGN={lent:1,repaid:1,got_back:-1,borrowed:-1};
 
 async function loadHisab(){
   const since=new Date(Date.now()-200*864e5).toISOString();
-  const [a,t,d,c]=await Promise.all([
+  const [a,t,d,c,sh,mk]=await Promise.all([
     sb.from('hisab_accounts').select('*').eq('deleted',false).order('name'),
     sb.from('hisab_txns').select('*').eq('deleted',false).gte('ts',since).order('ts',{ascending:false}).limit(1500),
     sb.from('hisab_debts').select('*').eq('deleted',false).order('ts'),
-    sb.from('hisab_chat').select('role,text,created_at').order('id',{ascending:false}).limit(30)
+    sb.from('hisab_chat').select('role,text,created_at').order('id',{ascending:false}).limit(30),
+    sb.from('hisab_account_shares').select('*'),
+    sb.from('hisab_earmarks').select('*').order('created_at')
   ]);
   const err=[a,t,d,c].find(r=>r.error);if(err)throw err.error;
-  H.acc=a.data||[];H.tx=t.data||[];H.debts=d.data||[];H.chat=(c.data||[]).reverse();H.loaded=true;
+  H.acc=a.data||[];H.tx=t.data||[];H.debts=d.data||[];H.chat=(c.data||[]).reverse();H.shares=sh.data||[];H.marks=mk.data||[];H.loaded=true;
 }
 const hk=v=>H.hide?'৳ •••••':taka(v);
 const dhakaMonth=iso=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dhaka',year:'numeric',month:'2-digit'}).format(new Date(iso));
@@ -80,7 +82,7 @@ function askCard(profile){
   if(!qs.length)return '';
   return `<section class="glass card h-askcard"><div class="card-h"><h2><i class="ti ti-help-circle" style="color:var(--sun)"></i> উত্তর দিন — ${qs.length}টা প্রশ্ন</h2><span class="sub">Unanswered on the phone. Answer here and the phone updates too.</span></div>
    <div class="list">${qs.slice(0,12).map(t=>{let o=[];try{o=JSON.parse(t.options||'[]')}catch{}
-     const extra=profile==='business'&&t.dir!=='in'?['💼 Salary','🤝 Partner share','💸 Loan','🏧 Withdrawal']:['🏢 বিজনেস','👤 পার্সোনাল'];
+     const extra=profile==='business'&&t.dir!=='in'?['💼 Salary','🤝 Partner share','💸 Loan','🏧 Withdrawal','🎬 RenderFit']:profile==='renderfit'?['👤 পার্সোনাল','🏢 বিজনেস']:['🏢 বিজনেস','🎬 RenderFit'];
      return `<div class="h-q" id="q-${t.id}"><div class="h-q-top"><div><b>${esc(t.question||`৳${Math.round(n(t.amount)).toLocaleString('en-IN')} ${t.dir==='in'?'এসেছে':'গেছে'} — এটা কিসের?`)}</b>
        <div class="li-s">${txTime(t.ts)} — ${esc(t.provider||'')}${t.counterparty?' — '+esc(t.counterparty):''}</div></div><span class="amt ${t.dir==='in'?'in':'out'}">${t.dir==='in'?'+':'−'}${hk(t.amount)}</span></div>
        <div class="h-opts">${[...o,...extra].map(x=>`<button class="btn btn-ghost btn-sm" onclick="hisabAnswer('${t.id}',this.textContent)">${esc(x)}</button>`).join('')}</div>
@@ -90,22 +92,24 @@ async function hisabAnswer(id,text){
   text=String(text||'').trim();if(!text)return;const box=$('#q-'+id);if(box)box.style.opacity=.5;
   const {data,error}=await sb.functions.invoke('hisab-ai',{body:{action:'answer',id,text}});
   if(error||data?.error){if(box)box.style.opacity=1;return toast(data?.error||error.message)}
-  toast(data.profile==='business'?'Saved as business — waiting for your OK':'Saved');hisabReload();
+  toast(data.profile==='business'?'Saved as business — waiting for your OK':data.profile==='renderfit'?'Saved to RenderFit':'Saved');hisabReload();
 }
 const fromPhone=()=>[...D.income.filter(i=>i.origin==='hisab'&&i.status==='pending').map(i=>({kind:'in',r:i})),...D.expenses.filter(e=>e.origin==='hisab'&&e.approval_status==='pending').map(e=>({kind:'out',r:e}))];
 
 async function renderHisab(){
   if(!H.loaded){$('#view').innerHTML='<div class="glass card empty"><div class="spin" style="margin:0 auto 10px"></div>Loading Hisab…</div>';try{await loadHisab()}catch(e){$('#view').innerHTML=errorBox(e.message);return}}
   const biz=H.tab==='business';
-  $('#view').innerHTML=head('Hisab',biz?'Business money the phone saw, and what goes from the business to you.':'Your personal money from the Hisab phone app. Only you can see this.',
+  $('#view').innerHTML=head('Hisab',biz?'Business money the phone saw, and what goes from the business to you.':H.tab==='renderfit'?'RenderFit is your own channel. Its money is kept apart from Personal and Business.':'Your personal money from the Hisab phone app. Only you can see this.',
     `<button class="icon-btn" title="${H.hide?'Show':'Hide'} amounts" onclick="H.hide=!H.hide;localStorage.setItem('hisab-hide',H.hide?'1':'0');renderHisab()"><i class="ti ${H.hide?'ti-eye-off':'ti-eye'}"></i></button>
      <button class="btn btn-ghost" onclick="hisabReload()"><i class="ti ti-refresh"></i>Refresh</button><button class="btn btn-primary" onclick="hisabAdd()"><i class="ti ti-plus"></i>Add</button>`)+
-  `<div class="filters"><div class="seg" id="h-tab">${[['personal','Personal'],['business','Business']].map(([k,l])=>`<button data-k="${k}" class="${H.tab===k?'on':''}">${l}</button>`).join('')}</div>
+  `<div class="filters"><div class="seg" id="h-tab">${[['personal','Personal'],['business','Business'],['renderfit','RenderFit']].map(([k,l])=>`<button data-k="${k}" class="${H.tab===k?'on':''}">${l}</button>`).join('')}</div>
    <span class="hint">${H.acc.length?`Last phone sync ${hLastSync()}`:'Waiting for the phone app to sync for the first time.'}</span></div>
-  <div class="row r-2-1 hisab-grid"><div class="stack" id="h-main">${biz?hisabBusiness():hisabPersonal()}</div><div class="stack">${hisabChatCard()}</div></div>`;
+  <div class="row r-2-1 hisab-grid"><div class="stack" id="h-main">${hisabMain()}</div><div class="stack">${hisabChatCard()}</div></div>`;
   $('#h-tab').onclick=e=>{const b=e.target.closest('button');if(!b)return;H.tab=b.dataset.k;localStorage.setItem('hisab-tab',H.tab);H.f='all';renderHisab()};
   bindHisabList();bindChat();
 }
+function hisabMain(){return H.tab==='business'?hisabBusiness():H.tab==='renderfit'?hisabRenderfit():hisabPersonal()}
+const H_NAME={personal:'Personal',business:'Business',renderfit:'RenderFit'};
 function hLastSync(){const t=[...H.acc,...H.tx].map(x=>x.updated_at).sort().pop();return t?txTime(t):'—'}
 
 function hisabPersonal(){
@@ -119,7 +123,7 @@ function hisabPersonal(){
   ${hisabTxCard('personal')}
   <section class="glass card"><div class="card-h"><h2>পাওনা / দেনা</h2><span class="sub">+ they owe you, − you owe</span></div><div class="list">${ppl.map(([p,v])=>`<div class="li" style="grid-template-columns:36px minmax(0,1fr) auto"><div class="li-ic ${v>0?'in':'out'}"><i class="ti ti-user"></i></div><div class="li-t">${esc(p)}</div><span class="amt ${v>0?'in':'out'}">${v>0?'+':'−'}${hk(Math.abs(v))}</span></div>`).join('')||'<div class="empty">Nothing owed either way.</div>'}</div></section>`;
 }
-function accChip(a){return `<div class="h-acc"><small>${esc(a.name)}${a.mixed?' <span class="pill grey">mixed</span>':''}</small><b>${hk(a.balance)}</b></div>`}
+function accChip(a){return `<div class="h-acc"><small>${esc(a.name)}${a.mixed?' <span class="pill grey">shared</span>':''}</small><b>${hk(a.balance)}</b>${a.mixed&&a.bank_balance!=null?`<small class="hint">Bank balance ${hk(a.bank_balance)}</small>`:''}</div>`}
 
 function hisabBusiness(){
   const mk=dhakaMonth(new Date().toISOString());
@@ -138,9 +142,67 @@ function hisabBusiness(){
   ${hisabTxCard('business')}`;
 }
 
+
+/* ── RenderFit profile: own money, own accounts' shares, earmarks ── */
+function hShareRows(profile){return H.shares.filter(x=>x.profile===profile&&n(x.amount)!==0).map(x=>({share:x,acc:H.acc.find(a=>a.client_id===x.account_client_id)})).filter(r=>r.acc)}
+function hProfileTotal(profile){
+  const own=H.acc.filter(a=>a.profile===profile&&!a.archived).reduce((s,a)=>s+n(a.balance),0);
+  return own+H.shares.filter(x=>x.profile===profile).reduce((s,x)=>s+n(x.amount),0);
+}
+function hisabRenderfit(){
+  const mk=dhakaMonth(new Date().toISOString()),m=hMonth('renderfit',mk),total=hProfileTotal('renderfit');
+  const own=H.acc.filter(a=>a.profile==='renderfit'&&!a.archived),shared=hShareRows('renderfit');
+  const marks=H.marks.filter(x=>x.profile==='renderfit'),marked=marks.reduce((s,x)=>s+n(x.amount),0),rest=total-marked;
+  const split=H.acc.filter(a=>a.mixed||H.shares.some(x=>x.account_client_id===a.client_id));
+  return `<section class="glass slab"><div class="slab-label">RenderFit money now</div><div class="money-xl">${H.hide?'•••••':`<span class="cur">৳</span>${Math.round(total).toLocaleString('en-IN')}`}</div>
+    <div class="h-accs">${own.map(accChip).join('')}${shared.map(({share,acc})=>`<div class="h-acc"><small>${esc(acc.name)} <span class="pill grey">RenderFit share</span></small><b>${hk(share.amount)}</b></div>`).join('')||(own.length?'':'<span class="hint">No RenderFit money yet. Split a bank account below, or tell Hisab AI.</span>')}</div></section>
+  ${askCard('renderfit')}
+  <section class="glass card"><div class="card-h"><h2>Earmarked — set aside</h2><button class="btn btn-ghost btn-sm" onclick="hisabEarmarks()"><i class="ti ti-pencil"></i>Edit</button></div>
+    <div class="list">${marks.map(x=>`<div class="li" style="grid-template-columns:36px minmax(0,1fr) auto"><div class="li-ic in"><i class="ti ti-bookmark"></i></div><div class="li-t">${esc(x.name)}${x.note?`<div class="li-s">${esc(x.note)}</div>`:''}</div><span class="amt">${hk(x.amount)}</span></div>`).join('')||'<div class="empty">Nothing set aside yet.</div>'}
+     <div class="li" style="grid-template-columns:36px minmax(0,1fr) auto"><div class="li-ic"><i class="ti ti-coin"></i></div><div class="li-t">Not earmarked (বাকি)</div><span class="amt ${rest<0?'out':''}">${hk(rest)}</span></div></div></section>
+  <div class="row r-3">${kpi('ti-arrow-up-right','Spent this month',hk(m.out),monthLabel(mk,true),'rose')}${kpi('ti-arrow-down-left','Came in this month',hk(m.inc),'RenderFit income')}${kpi('ti-bookmark','Earmarked',hk(marked),`${marks.length} item${marks.length===1?'':'s'}`,'sun')}</div>
+  ${split.length?`<section class="glass card"><div class="card-h"><h2>One bank account, many parts</h2><span class="sub">Real bank balance = all parts added together</span></div><div class="list">${split.map(a=>{const sh=H.shares.filter(x=>x.account_client_id===a.client_id),sum=n(a.balance)+sh.reduce((s,x)=>s+n(x.amount),0);
+     return `<div class="li" style="grid-template-columns:36px minmax(0,1fr) auto auto"><div class="li-ic"><i class="ti ti-building-bank"></i></div><div style="min-width:0"><div class="li-t">${esc(a.name)} — ${hk(sum)}</div><div class="li-s">${H_NAME[a.profile]} ${hk(a.balance)}${sh.map(x=>` + ${H_NAME[x.profile]} ${hk(x.amount)}`).join('')}</div></div><span></span><button class="btn btn-ghost btn-sm" onclick="hisabSplit('${a.client_id}')">Edit split</button></div>`}).join('')}</div></section>`:''}
+  ${hisabTxCard('renderfit')}`;
+}
+function hisabEarmarks(){
+  const rows=H.marks.filter(x=>x.profile==='renderfit');
+  const row=x=>`<div class="h-mk" data-id="${x?.id||''}" style="display:grid;grid-template-columns:minmax(0,1fr) 130px 36px;gap:8px;margin-bottom:8px"><input class="inp" name="name" placeholder="Name (e.g. Sadik-এর PC)" value="${esc(x?.name||'')}"><input class="inp" name="amount" type="number" min="0" step="any" placeholder="৳" value="${esc(x?.amount??'')}"><button type="button" class="icon-btn" title="Remove" data-rm><i class="ti ti-trash"></i></button></div>`;
+  dialog(`<form class="dlg-body"><h2>RenderFit earmarks</h2><p class="dlg-sub">Parts of RenderFit’s money that are already set aside. The rest shows as “Not earmarked”.</p><div id="mk-rows">${rows.map(row).join('')}</div>
+    <button type="button" class="btn btn-ghost btn-sm" id="mk-add"><i class="ti ti-plus"></i>Add</button><p class="err" role="alert"></p><footer><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Save</button></footer></form>`,d=>{
+    const box=d.querySelector('#mk-rows'),bind=()=>box.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>b.closest('.h-mk').remove());bind();
+    d.querySelector('#mk-add').onclick=()=>{box.insertAdjacentHTML('beforeend',row());bind()};
+    d.querySelector('form').onsubmit=async e=>{e.preventDefault();const err=d.querySelector('.err');
+      const keep=[...box.querySelectorAll('.h-mk')].map(r=>({id:r.dataset.id,name:r.querySelector('[name=name]').value.trim(),amount:n(r.querySelector('[name=amount]').value)})).filter(x=>x.name);
+      const gone=rows.filter(x=>!keep.some(k=>k.id===x.id)).map(x=>x.id);
+      try{
+        if(gone.length){const r=await sb.from('hisab_earmarks').delete().in('id',gone);if(r.error)throw r.error}
+        for(const k of keep){const r=k.id?await sb.from('hisab_earmarks').update({name:k.name,amount:k.amount}).eq('id',k.id):await sb.from('hisab_earmarks').insert({profile:'renderfit',name:k.name,amount:k.amount});if(r.error)throw r.error}
+      }catch(ex){err.textContent=ex.message;return}
+      d.close();toast('Earmarks saved');hisabReload()};
+  });
+}
+function hisabSplit(cid){
+  const a=H.acc.find(x=>x.client_id===cid);if(!a)return;
+  const sh=H.shares.filter(x=>x.account_client_id===cid);
+  const profs=['personal','business','renderfit'].filter(p=>p!==a.profile);
+  dialog(`<form class="dlg-body"><h2>${esc(a.name)} — who owns which part?</h2><p class="dlg-sub">One real bank account, split between profiles. Each tab shows only its own part. Real bank balance is the total of all parts.</p>
+    <div class="grid2"><label class="fld"><span>${H_NAME[a.profile]} part (৳)</span><input class="inp" name="main" type="number" step="any" value="${esc(a.balance)}"></label>
+    ${profs.map(p=>`<label class="fld"><span>${H_NAME[p]} part (৳)</span><input class="inp" name="s_${p}" type="number" step="any" value="${esc(sh.find(x=>x.profile===p)?.amount??0)}"></label>`).join('')}</div>
+    <p class="hint" id="sp-total"></p><p class="err" role="alert"></p><footer><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Save</button></footer></form>`,d=>{
+    const f=d.querySelector('form'),tot=()=>{const t=n(f.main.value)+profs.reduce((s,p)=>s+n(f['s_'+p].value),0);d.querySelector('#sp-total').textContent='Real bank balance: ৳'+Math.round(t).toLocaleString('en-IN')};f.oninput=tot;tot();
+    f.onsubmit=async e=>{e.preventDefault();const err=d.querySelector('.err'),main=n(f.main.value),parts=profs.map(p=>({p,v:n(f['s_'+p].value)}));
+      try{
+        for(const {p,v} of parts){const r=await sb.from('hisab_account_shares').upsert({account_client_id:cid,profile:p,amount:v,owner_id:user.id},{onConflict:'owner_id,account_client_id,profile'});if(r.error)throw r.error}
+        const r=await sb.from('hisab_accounts').update({balance:main,mixed:true,bank_balance:main+parts.reduce((s,x)=>s+x.v,0),balance_at:new Date().toISOString()}).eq('client_id',cid);if(r.error)throw r.error;
+      }catch(ex){err.textContent=ex.message;return}
+      d.close();toast('Split saved');hisabReload()};
+  });
+}
+
 function hisabTxCard(profile){
   const f=[['all','All'],['out','Out'],['in','In'],['self','Own transfers'],['ask','Needs answer']];
-  return `<section class="glass card"><div class="card-h" style="flex-wrap:wrap"><h2>${profile==='business'?'Business':'Personal'} transactions</h2>
+  return `<section class="glass card"><div class="card-h" style="flex-wrap:wrap"><h2>${H_NAME[profile]||'Personal'} transactions</h2>
     <div class="filters" style="margin:0"><div class="seg" id="h-f">${f.map(([k,l])=>`<button data-k="${k}" class="${H.f===k?'on':''}">${l}</button>`).join('')}</div><input class="inp search" id="h-q" placeholder="Search" value="${esc(H.q)}"></div></div>
     <div class="list" id="h-list"></div></section>`;
 }
@@ -171,7 +233,7 @@ function hisabEdit(id){
    <div class="grid2">
     <label class="fld full"><span>What was it for?</span><input class="inp" name="purpose" value="${esc(t.purpose||'')}"></label>
     <label class="fld"><span>Category</span><input class="inp" name="category" value="${esc(t.category||'')}"></label>
-    <label class="fld"><span>Whose money?</span><select class="inp" name="profile"><option value="personal" ${t.profile==='personal'?'selected':''}>Personal</option><option value="business" ${t.profile==='business'?'selected':''}>Business (SA Media)</option></select></label>
+    <label class="fld"><span>Whose money?</span><select class="inp" name="profile"><option value="personal" ${t.profile==='personal'?'selected':''}>Personal</option><option value="business" ${t.profile==='business'?'selected':''}>Business (SA Media)</option><option value="renderfit" ${t.profile==='renderfit'?'selected':''}>RenderFit</option></select></label>
     <div class="full h-biz" style="display:${t.profile==='business'?'contents':'none'}">
      <label class="fld"><span>Business to you?</span><select class="inp" name="owner_money"><option value="">No — a normal business ${t.dir==='in'?'income':'cost'}</option>${Object.entries(OWNER_MONEY).map(([k,l])=>`<option value="${k}" ${t.owner_money===k?'selected':''}>${l}</option>`).join('')}</select></label>
      <label class="fld"><span>${t.dir==='in'?'Income source':'Expense category'}</span><select class="inp" name="biz_category"><option value="">Auto</option>${opts(cats,t.biz_category||'')}</select></label>
@@ -189,14 +251,14 @@ function hisabEdit(id){
   });
 }
 function hisabAdd(){
-  const biz=H.tab==='business',accs=H.acc.filter(a=>a.profile===H.tab||a.mixed);
+  const biz=H.tab==='business',accs=H.acc.filter(a=>a.profile===H.tab||a.mixed||H.shares.some(x=>x.account_client_id===a.client_id&&x.profile===H.tab));
   dialog(`<form class="dlg-body" id="h-add"><h2>Add to Hisab</h2><p class="dlg-sub">For money the phone didn’t see (cash, etc.). It shows up in the app too.</p><div class="grid2">
    <label class="fld"><span>Type</span><select class="inp" name="dir"><option value="out">Money out</option><option value="in">Money in</option></select></label>
    <label class="fld"><span>Amount (৳)</span><input class="inp" name="amount" type="number" step="any" required></label>
    <label class="fld"><span>Date</span><input class="inp" name="date" type="date" value="${todayISO()}"></label>
    <label class="fld"><span>Account</span><select class="inp" name="account"><option value="">Cash</option>${accs.map(a=>`<option value="${esc(a.client_id)}">${esc(a.name)}</option>`).join('')}</select></label>
    <label class="fld full"><span>What for / who</span><input class="inp" name="purpose" placeholder="e.g. Lunch with team"></label>
-   <label class="fld"><span>Profile</span><select class="inp" name="profile"><option value="personal" ${biz?'':'selected'}>Personal</option><option value="business" ${biz?'selected':''}>Business</option></select></label>
+   <label class="fld"><span>Profile</span><select class="inp" name="profile"><option value="personal" ${H.tab==='personal'?'selected':''}>Personal</option><option value="business" ${biz?'selected':''}>Business</option><option value="renderfit" ${H.tab==='renderfit'?'selected':''}>RenderFit</option></select></label>
    <label class="fld"><span>Category</span><input class="inp" name="category"></label></div>
    <footer><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Add</button></footer></form>`,d=>{
     d.querySelector('form').onsubmit=async e=>{e.preventDefault();const fd=Object.fromEntries(new FormData(e.target));const a=H.acc.find(x=>x.client_id===fd.account);
@@ -213,13 +275,25 @@ async function hisabNotBiz(txnId){
 async function hisabReload(){try{await Promise.all([loadHisab(),loadData()])}catch(e){toast(e.message)}if(location.hash.startsWith('#/hisab'))renderHisab();else route()}
 
 /* ── AI chat (edge function hisab-ai) ─────────────── */
-function hisabChatCard(){
-  return `<section class="glass card h-chat ${H.max?'h-max':''}" id="h-chatcard"><div class="h-rx" title="Drag to make wider"></div><div class="h-ry" title="Drag to make taller"></div>
-   <div class="card-h"><h2><i class="ti ti-sparkles" style="color:var(--teal)"></i> Ask Hisab AI</h2><div style="display:flex;gap:6px"><button class="icon-btn" title="${H.max?'Make small':'Full screen'}" onclick="H.max=!H.max;$('#h-chatcard').classList.toggle('h-max',H.max);this.innerHTML=H.max?'<i class=\'ti ti-arrows-minimize\'></i>':'<i class=\'ti ti-arrows-maximize\'></i>'"><i class="ti ${H.max?'ti-arrows-minimize':'ti-arrows-maximize'}"></i></button><button class="icon-btn" title="Clear chat" onclick="hisabClearChat()"><i class="ti ti-trash"></i></button></div></div>
+function hisabChatCard(solo){
+  return `<section class="glass card h-chat ${H.max&&!solo?'h-max':''} ${solo?'h-solo':''}" id="h-chatcard">${solo?'':'<div class="h-rx" title="Drag to make wider"></div><div class="h-ry" title="Drag to make taller"></div>'}
+   <div class="card-h"><h2><i class="ti ti-sparkles" style="color:var(--teal)"></i> Ask Hisab AI</h2><div style="display:flex;gap:6px;align-items:center">${solo?`<div class="seg" id="h-solotab">${[['personal','Personal'],['business','Business'],['renderfit','RenderFit']].map(([k,l])=>`<button data-k="${k}" class="${H.tab===k?'on':''}">${l}</button>`).join('')}</div>`:`<button class="icon-btn" title="Open in a new window" onclick="hisabPopout()"><i class="ti ti-external-link"></i></button><button class="icon-btn" title="${H.max?'Make small':'Full screen'}" onclick="H.max=!H.max;$('#h-chatcard').classList.toggle('h-max',H.max);this.innerHTML=H.max?'<i class=\'ti ti-arrows-minimize\'></i>':'<i class=\'ti ti-arrows-maximize\'></i>'"><i class="ti ${H.max?'ti-arrows-minimize':'ti-arrows-maximize'}"></i></button>`}<button class="icon-btn" title="Clear chat" onclick="hisabClearChat()"><i class="ti ti-trash"></i></button></div></div>
    <div class="h-log" id="h-log">${H.chat.map(m=>chatBubble(m.role,m.text)).join('')||'<div class="hint" style="padding:8px">যেমন: “এই মাসে কত খরচ হলো?”, “Wise থেকে 20k নিলাম partner share”, “Konik কত দেয়?”</div>'}</div>
-   <form id="h-chat" class="h-ask"><label class="icon-btn" title="Add a screenshot"><i class="ti ti-photo"></i><input type="file" accept="image/*" hidden id="h-img"></label>
-    <input class="inp" id="h-msg" placeholder="Ask or tell Hisab…" autocomplete="off"><button class="btn btn-primary btn-sm" ${H.busy?'disabled':''}><i class="ti ti-send"></i></button></form>
+   <div class="h-imgprev" id="h-imgprev" hidden></div>
+   <form id="h-chat" class="h-ask"><label class="icon-btn" title="Add a screenshot (or paste / drop one)"><i class="ti ti-photo"></i><input type="file" accept="image/*" hidden id="h-img"></label>
+    <input class="inp" id="h-msg" placeholder="Ask or tell Hisab… (Ctrl+V pastes a screenshot)" autocomplete="off"><button class="btn btn-primary btn-sm" ${H.busy?'disabled':''}><i class="ti ti-send"></i></button></form>
    <div class="hint" id="h-imgname"></div></section>`;
+}
+function hisabPopout(){
+  const w=window.open(location.href.split('#')[0]+'#/hisab-ai','hisab-ai-window','popup=yes,width='+Math.min(screen.availWidth,1280)+',height='+Math.min(screen.availHeight,900));
+  if(!w){toast('Your browser blocked the new window — allow pop-ups for this site');return}
+  w.focus?.();
+}
+async function renderHisabSolo(){
+  const v=$('#view');
+  if(!H.loaded){v.innerHTML='<div class="glass card empty"><div class="spin" style="margin:0 auto 10px"></div>Loading Hisab AI…</div>';try{await loadHisab()}catch(e){v.innerHTML=errorBox(e.message);return}}
+  v.innerHTML=hisabChatCard(true);bindChat();
+  $('#h-solotab').onclick=e=>{const b=e.target.closest('button');if(!b)return;H.tab=b.dataset.k;localStorage.setItem('hisab-tab',H.tab);$('#h-solotab').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};
 }
 function hisabJpeg(f){return new Promise((ok,bad)=>{const img=new Image();img.onload=()=>{const k=Math.min(1,1568/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);ok(cv.toDataURL('image/jpeg',.85).split(',')[1])};img.onerror=bad;img.src=URL.createObjectURL(f)})}
 function chatBubble(role,text){return role==='user'?`<div class="h-b me">${esc(text).replace(/\n/g,'<br>')}</div>`:`<div class="h-b ai${/```chart/.test(text)?' wide':''}">${hcRich(text)}</div>`}
@@ -240,16 +314,29 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&H.max){H.max=false;
 function bindChat(){
   bindResize();
   const log=$('#h-log');if(log)log.scrollTop=log.scrollHeight;
-  $('#h-img').onchange=async e=>{const f=e.target.files[0];if(!f)return;H.img=await hisabJpeg(f);$('#h-imgname').textContent='📷 '+f.name+' attached'};
+  const attach=async f=>{if(!f||!f.type.startsWith('image/'))return;
+    if(f.size>25*1024*1024){toast('That image is too big');return}
+    try{H.img=await hisabJpeg(f)}catch{toast('Could not read that image');return}
+    const pv=$('#h-imgprev');pv.hidden=false;pv.innerHTML=`<img src="data:image/jpeg;base64,${H.img}" alt="Attached screenshot"><span>${esc(f.name&&f.name!=='image.png'?f.name:'Pasted screenshot')}</span><button type="button" class="icon-btn" title="Remove" id="h-imgx"><i class="ti ti-x"></i></button>`;
+    $('#h-imgx').onclick=clearImg};
+  const clearImg=()=>{H.img=null;const pv=$('#h-imgprev');if(pv){pv.hidden=true;pv.innerHTML=''}};
+  $('#h-img').onchange=async e=>{await attach(e.target.files[0]);e.target.value=''};
+  const card=$('#h-chatcard');
+  card.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith('image/'));if(f){e.preventDefault();attach(f)}});
+  ['dragenter','dragover'].forEach(ev=>card.addEventListener(ev,e=>{if([...(e.dataTransfer?.types||[])].includes('Files')){e.preventDefault();card.classList.add('h-drop')}}));
+  ['dragleave','drop'].forEach(ev=>card.addEventListener(ev,e=>{if(ev==='dragleave'&&card.contains(e.relatedTarget))return;card.classList.remove('h-drop')}));
+  card.addEventListener('drop',e=>{const f=[...(e.dataTransfer?.files||[])].find(x=>x.type.startsWith('image/'));if(f){e.preventDefault();attach(f)}});
+  H.attach=attach;
+  if(!window._hPasteBound){window._hPasteBound=1;document.addEventListener('paste',e=>{if(!$('#h-chatcard')||e.defaultPrevented)return;const t=e.target;if(t&&t.closest&&t.closest('input,textarea,[contenteditable=true]'))return;const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith('image/'));if(f){e.preventDefault();H.attach?.(f)}})}
   $('#h-chat').onsubmit=async e=>{e.preventDefault();if(H.busy)return;const inp=$('#h-msg'),text=inp.value.trim();if(!text&&!H.img)return;
     H.busy=true;inp.value='';log.insertAdjacentHTML('beforeend',chatBubble('user',(H.img?'📷 ':'')+text)+'<div class="h-b ai" id="h-think"><span class="spin" style="width:16px;height:16px;display:inline-block"></span></div>');log.scrollTop=log.scrollHeight;
-    const image=H.img;H.img=null;$('#h-imgname').textContent='';
+    const image=H.img;clearImg();
     const {data,error}=await sb.functions.invoke('hisab-ai',{body:{message:text,profile:H.tab,image}});
     H.busy=false;$('#h-think')?.remove();
     let msg=error?(await error.context?.json?.().catch(()=>null))?.error||error.message:data?.error||data?.reply||'✓';
     log.insertAdjacentHTML('beforeend',chatBubble('assistant',msg));log.scrollTop=log.scrollHeight;
     H.chat.push({role:'user',text},{role:'assistant',text:msg});
-    if(data?.changed){await Promise.all([loadHisab(),loadData()]).catch(()=>{});const m=$('#h-main');if(m){m.innerHTML=H.tab==='business'?hisabBusiness():hisabPersonal();bindHisabList()}}
+    if(data?.changed){await Promise.all([loadHisab(),loadData()]).catch(()=>{});const m=$('#h-main');if(m){m.innerHTML=hisabMain();bindHisabList()}}
   };
 }
 async function hisabClearChat(){await sb.functions.invoke('hisab-ai',{body:{action:'clear'}});H.chat=[];renderHisab()}
