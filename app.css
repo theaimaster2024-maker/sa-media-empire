@@ -547,3 +547,41 @@ body.solo .main{margin:0;padding:14px;max-width:none}
 .h-chat.h-solo{position:static;max-height:none;height:calc(100vh - 28px)}
 .h-chat.h-solo .h-log{height:auto;flex:1}
 .h-chat.h-solo .h-b{max-width:78%}
+
+/* ── Library ── */
+.up-tab.lib-tab{padding:0 14px 0 14px}.up-tab.lib-tab>i{font-size:18px}
+.lib-cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:18px}
+.lib-col{display:flex;flex-direction:column;overflow:hidden;padding:0;border-radius:24px;text-decoration:none;color:var(--ink);transition:transform .15s,box-shadow .15s}
+.lib-col:hover{transform:translateY(-3px);box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 28px 46px -24px rgba(21,48,46,.5)}
+.lib-col-cover{position:relative;aspect-ratio:16/9;background:linear-gradient(140deg,#1B2E2C,#0F1E1D);display:grid;place-items:center;overflow:hidden}
+.lib-col-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .4s}
+.lib-col:hover .lib-col-cover img{transform:scale(1.04)}
+.lib-col-ic{font-size:44px;color:rgba(255,255,255,.4)}.lib-col-cover img+.lib-col-ic{display:none}
+.lib-col-cover::after{content:"";position:absolute;inset:auto 0 0 0;height:45%;background:linear-gradient(transparent,rgba(8,16,15,.55))}
+.lib-count{position:absolute;right:12px;bottom:12px;z-index:1;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 11px;border-radius:99px;background:rgba(255,255,255,.94);font-weight:800;font-size:12.5px;color:var(--ink)}
+.lib-chip{position:absolute;left:10px;top:10px;z-index:1;height:24px;padding:0 10px;border-radius:99px;background:rgba(14,124,116,.92);color:#fff;font-size:11.5px;font-weight:750;display:grid;place-items:center;box-shadow:0 4px 10px -4px rgba(0,0,0,.5)}
+.lib-col-body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px}
+.lib-col-body h3{font-size:19px;font-weight:800}
+.lib-col-body p{font-size:13px;color:var(--ink-2);line-height:1.45}
+.lib-col-cats{display:flex;flex-wrap:wrap;gap:6px}
+.lib-col-cats span{height:24px;padding:0 9px;border-radius:99px;background:rgba(21,48,46,.06);font-size:11.5px;font-weight:700;color:var(--ink-2);display:grid;place-items:center}
+.lib-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.lib-strip img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;background:#16302d}
+.lib-back{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--teal);text-decoration:none;margin-bottom:6px}
+.lib-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.lib-cats{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
+.lib-cats button{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 8px 0 14px;border-radius:99px;border:1px solid var(--glass-line);background:var(--glass);font-weight:700;font-size:13px;color:var(--ink-2);cursor:pointer}
+.lib-cats button b{min-width:22px;height:22px;padding:0 6px;border-radius:99px;background:rgba(21,48,46,.08);display:grid;place-items:center;font-size:11.5px;font-family:var(--num)}
+.lib-cats button:hover{background:var(--glass-strong);color:var(--ink)}
+.lib-cats button.on{background:var(--teal);color:#fff;border-color:var(--teal)}.lib-cats button.on b{background:rgba(255,255,255,.25);color:#fff}
+.lib-search{position:relative;width:min(260px,100%)}.lib-search i{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--ink-3)}.lib-search .inp{padding-left:34px}
+.lib-group{margin-bottom:26px}
+.lib-group h2{font-size:17px;font-weight:800;margin:0 0 12px}.lib-group h2 small{font-size:13px;color:var(--ink-3);font-weight:700;margin-left:4px}
+.lib-grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.lib-tile .up-poster{background:#111d1c}
+.lib-play{position:absolute;z-index:1;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;color:var(--teal);font-size:20px;opacity:0;transform:scale(.85);transition:.15s;box-shadow:0 8px 20px -8px rgba(0,0,0,.6)}
+.lib-tile:hover .lib-play,.lib-tile:focus .lib-play{opacity:1;transform:scale(1)}
+.lib-tile .up-tile-body h3{min-height:auto;-webkit-line-clamp:2}
+.lib-frame{margin-top:12px}
+.lib-notes{margin-top:10px;font-size:13.5px;color:var(--ink-2)}
+@media (max-width:640px){.lib-cols{grid-template-columns:1fr}.lib-search{width:100%}.lib-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
