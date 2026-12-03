@@ -61,7 +61,7 @@ function partnerFor(c){
 }
 
 /* ── data ─────────────────────────────── */
-const CH_COLS='id,name,tagline,platform,status,monetization_status,subscriber_count,initials,color,photo_url,partner_name,partner_share,partner_basis,created_at';
+const CH_COLS='id,name,tagline,platform,status,monetization_status,subscriber_count,initials,color,photo_url,partner_name,partner_share,partner_basis,created_at,youtube_url,youtube_channel_id,view_count,video_count,views_7d,subs_7d,stats_updated_at,stats_error';
 async function loadData(){
   const [ch,inc,exp,subs,set]=await Promise.all([
     sb.from('finance_channels').select(CH_COLS).order('name'),
@@ -245,13 +245,34 @@ function renderDashboard(){
 }
 function kpi(icon,label,value,note,tone=''){return `<div class="glass kpi ${tone}"><small><i class="ti ${icon}"></i>${label}</small><strong>${value}</strong><p>${note}</p></div>`}
 function monthlySubs(){return D.subs.filter(s=>s.status!=='cancelled').reduce((s,x)=>s+(x.billing_cycle==='annual'?n(x.amount)/12:n(x.amount)),0)}
+/* YouTube stats, refreshed once a day by the channel-stats function */
+function cnt(v){if(v===null||v===undefined||v==='')return '—';return Number(v).toLocaleString('en-US',{notation:'compact',maximumFractionDigits:1})}
+function agoText(iso){if(!iso)return 'not checked yet';const m=Math.round((Date.now()-new Date(iso))/60000);if(m<2)return 'just now';if(m<60)return m+' min ago';const h=Math.round(m/60);if(h<36)return h+' h ago';return Math.round(h/24)+' days ago'}
+function ytStats(c){
+  if(!c.youtube_url)return `<div class="yt-stats empty-yt"><i class="ti ti-brand-youtube"></i>Add the YouTube link to get daily stats</div>`;
+  const wk=c.views_7d===null||c.views_7d===undefined?'<span class="hint">after 7 days</span>':cnt(c.views_7d);
+  const sg=c.subs_7d?`<em class="${c.subs_7d>=0?'pos':'neg'}">${c.subs_7d>0?'+':''}${cnt(c.subs_7d)}</em>`:'';
+  return `<div class="yt-stats"><div><small>Subscribers</small><b>${cnt(c.subscriber_count)}${sg}</b></div><div><small>Views, last 7 days</small><b>${wk}</b></div><div><small>Total views</small><b>${cnt(c.view_count)}</b></div></div>
+  <div class="yt-when${c.stats_error?' bad':''}">${c.stats_error?`<i class="ti ti-alert-triangle"></i>${esc(c.stats_error)}`:`<i class="ti ti-refresh"></i>Updated ${agoText(c.stats_updated_at)}`}</div>`;
+}
+async function refreshChannelStats(id){
+  const btn=document.getElementById('yt-refresh');if(btn){btn.disabled=true;btn.innerHTML='<i class="ti ti-loader-2 spin"></i>Refreshing…'}
+  try{
+    const {data,error}=await sb.functions.invoke('channel-stats',{body:id?{channel_id:id}:{}});
+    let msg=data?.error;if(error){try{msg=(await error.context.json()).error}catch{msg=msg||error.message}}
+    if(msg){toast(msg);return}
+    const bad=(data?.results||[]).filter(r=>r.error);
+    toast(bad.length?`Updated, but ${bad.length} channel${bad.length>1?'s':''} failed: ${bad.map(r=>r.name).join(', ')}`:'Channel stats updated');
+  }catch(e){toast('Could not refresh: '+e.message)}
+  finally{await refresh()}
+}
 function channelTile(c){
   const now=monthKey(todayISO());
   const t=totals(i=>i.channel_id===c.id,e=>e.channel_id===c.id);
   const tm=totals(i=>i.channel_id===c.id&&monthKey(i.date)===now,e=>e.channel_id===c.id&&monthKey(expDate(e))===now);
   const p=partnerFor(c);
   return `<a class="glass ch-tile" href="#/channel/${c.id}"><div class="ch-top">${avatar(c)}<div><div class="ch-name">${esc(c.name)}</div><div class="ch-meta">${n(c.subscriber_count).toLocaleString('en-IN')} subscribers${p?` — ${p.share}% with ${esc(p.name)}`:''}</div></div>${c.monetization_status==='monetized'?'<span class="pill">Monetized</span>':'<span class="pill grey">Not monetized</span>'}</div>
-  <div class="ch-nums"><div><small>Earned, all time</small><b class="pos">${taka(t.inc,{short:true})}</b></div><div><small>Spent, all time</small><b>${taka(t.out,{short:true})}</b></div><div><small>This month</small><b class="${tm.net>=0?'pos':'neg'}">${taka(tm.net,{sign:true,short:true})}</b></div></div></a>`;
+  ${ytStats(c)}<div class="ch-nums"><div><small>Earned, all time</small><b class="pos">${taka(t.inc,{short:true})}</b></div><div><small>Spent, all time</small><b>${taka(t.out,{short:true})}</b></div><div><small>This month</small><b class="${tm.net>=0?'pos':'neg'}">${taka(tm.net,{sign:true,short:true})}</b></div></div></a>`;
 }
 function barsChart(months,channelId){
   const end=monthKey(todayISO());const keys=Array.from({length:months},(_,i)=>addMonths(end,i-months+1));
@@ -371,7 +392,7 @@ async function deleteEntry(kind,id){
 /* ── channels ─────────────────────────────── */
 function renderChannels(){
   const act=D.channels.filter(isActive),old=D.channels.filter(c=>!isActive(c));
-  $('#view').innerHTML=head('Channels','What each channel earns and costs.',`<button class="btn btn-primary" onclick="openChannel()"><i class="ti ti-plus"></i>Add channel</button>`)+
+  $('#view').innerHTML=head('Channels','What each channel earns and costs. YouTube numbers update by themselves once a day.',`<button class="btn btn-ghost" id="yt-refresh" onclick="refreshChannelStats()"><i class="ti ti-refresh"></i>Refresh stats</button><button class="btn btn-primary" onclick="openChannel()"><i class="ti ti-plus"></i>Add channel</button>`)+
   `<div class="row r-3">${act.map(channelTile).join('')}</div>
   ${old.length?`<div class="card-h" style="margin-top:30px"><h2>Closed channels</h2><span class="sub">History stays in every total.</span></div><div class="row r-3">${old.map(channelTile).join('')}</div>`:''}`;
 }
@@ -383,6 +404,8 @@ function renderChannel(id){
   $('#view').innerHTML=`<div class="page-head"><div style="display:flex;gap:16px;align-items:center">${avatar(c,64)}<div><h1>${esc(c.name)}</h1><p>${esc(c.tagline||'')}${c.tagline?' — ':''}${n(c.subscriber_count).toLocaleString('en-IN')} subscribers, ${c.monetization_status==='monetized'?'monetized':'not monetized yet'}${isActive(c)?'':', closed'}</p></div></div>
    <div class="actions"><a class="btn btn-ghost" href="#/channels">Back</a><button class="btn btn-ghost" onclick="openChannel('${id}')"><i class="ti ti-pencil"></i>Edit channel</button><button class="btn btn-primary" onclick="openEntry('in',null,{channel_id:'${id}'})"><i class="ti ti-plus"></i>Add income</button></div></div>
   <div class="stack">
+   ${c.youtube_url?`<section class="glass card"><div class="card-h"><h2><i class="ti ti-brand-youtube" style="color:#e5484d"></i> YouTube</h2><span class="sub">${c.stats_error?esc(c.stats_error):'Updated '+agoText(c.stats_updated_at)}</span><a class="btn btn-ghost btn-sm" style="margin-left:auto" href="${esc(c.youtube_url)}" target="_blank" rel="noopener">Open channel</a><button class="btn btn-ghost btn-sm" id="yt-refresh" onclick="refreshChannelStats('${id}')"><i class="ti ti-refresh"></i>Refresh</button></div>
+   <div class="row r-4">${kpi('ti-users','Subscribers',n(c.subscriber_count).toLocaleString('en-US'),c.subs_7d!=null?`${c.subs_7d>=0?'+':''}${n(c.subs_7d).toLocaleString('en-US')} in the last 7 days`:'Change shows after 7 days')}${kpi('ti-eye','Views, last 7 days',c.views_7d!=null?n(c.views_7d).toLocaleString('en-US'):'—',c.views_7d!=null?'From daily snapshots':'Shows after 7 days of snapshots')}${kpi('ti-chart-line','Total views',c.view_count!=null?n(c.view_count).toLocaleString('en-US'):'—','All time, public count')}${kpi('ti-video','Videos',c.video_count!=null?n(c.video_count).toLocaleString('en-US'):'—','Public videos')}</div></section>`:''}
    <div class="row r-4">${kpi('ti-arrow-down-left','Earned, all time',taka(t.inc),'Received in bank')}${kpi('ti-arrow-up-right','Spent, all time',taka(t.out),'Paid from the business','rose')}${kpi('ti-scale','Net',`<span class="${t.net>=0?'pos':'neg'}">${taka(t.net,{sign:true})}</span>`,'Before whole-business costs')}${p?kpi('ti-users-group',`${esc(p.name)}’s share`,taka(Math.abs(p.due)),p.due>0.5?'Still to pay':p.due<-0.5?'Paid ahead':'Settled','sun'):kpi('ti-user','Partner','None','Owned fully by you')}</div>
    ${p?partnerCard(c,p):''}
    <div class="row r-2-1"><section class="glass card"><div class="card-h"><h2>Twelve months</h2><div class="legend"><span style="--c:var(--teal)">In</span><span style="--c:var(--rose)">Out</span></div></div>${barsChart(12,id)}</section>
@@ -399,6 +422,7 @@ function openChannel(id){
     <div class="grid2">
       <label class="fld"><span>Channel name</span><input class="inp" name="name" required value="${esc(c.name||'')}"></label>
       <label class="fld"><span>Subscribers</span><input class="inp" name="subscriber_count" type="number" min="0" value="${esc(c.subscriber_count??0)}"></label>
+      <label class="fld full"><span>YouTube link</span><input class="inp" name="youtube_url" type="url" placeholder="https://www.youtube.com/@handle" value="${esc(c.youtube_url||'')}"></label>
       <label class="fld full"><span>Short description</span><input class="inp" name="tagline" value="${esc(c.tagline||'')}"></label>
       <label class="fld"><span>Monetization</span><select class="inp" name="monetization_status"><option value="monetized" ${c.monetization_status==='monetized'?'selected':''}>Monetized</option><option value="not_monetized" ${c.monetization_status!=='monetized'?'selected':''}>Not monetized</option></select></label>
       <label class="fld"><span>Status</span><select class="inp" name="status"><option value="active" ${isActive(c)?'selected':''}>Active</option><option value="inactive" ${!isActive(c)&&id?'selected':''}>Closed</option></select></label>
@@ -411,7 +435,7 @@ function openChannel(id){
     <footer>${id?`<button type="button" class="btn btn-ghost" style="margin-right:auto;color:var(--rose)" id="del">Delete</button>`:''}<button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" type="submit">${id?'Save channel':'Add channel'}</button></footer></form>`,d=>{
     d.querySelector('#ph-in').onchange=async e=>{const file=e.target.files[0];if(!file)return;const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(file)});photo=await resizeImage(url,192);d.querySelector('#ph').innerHTML=`<img class="avatar" src="${photo}" style="width:56px;height:56px">`};
     d.querySelector('#del')?.addEventListener('click',async()=>{const linked=D.income.some(i=>i.channel_id===id)||D.expenses.some(e=>e.channel_id===id);if(linked){d.querySelector('.err').textContent='This channel has entries. Set its status to Closed instead, so the history stays.';return}d.close();if(!await confirmDialog('Delete this channel?','It has no entries, so nothing else changes.','Delete channel'))return;const {error}=await sb.from('finance_channels').delete().eq('id',id);if(error)toast(error.message);else{toast('Channel deleted');location.hash='#/channels';refresh()}});
-    d.querySelector('form').onsubmit=async e=>{e.preventDefault();const fd=Object.fromEntries(new FormData(e.target));const row={name:fd.name.trim(),subscriber_count:Math.max(0,Math.round(n(fd.subscriber_count))),tagline:fd.tagline.trim()||null,monetization_status:fd.monetization_status,status:fd.status,partner_name:fd.partner_name.trim()||null,partner_share:Math.min(100,Math.max(0,n(fd.partner_share))),partner_basis:fd.partner_basis,initials:fd.initials.trim()||fd.name.trim().slice(0,2).toUpperCase(),color:fd.color,photo_url:photo,platform:c.platform||'YouTube'};
+    d.querySelector('form').onsubmit=async e=>{e.preventDefault();const fd=Object.fromEntries(new FormData(e.target));const yt=(fd.youtube_url||'').trim().replace(/^http:\/\//i,'https://').replace(/\/(shorts|videos|featured|streams|about)\/?$/i,'');if(yt&&!/^https:\/\/(www\.|m\.)?youtube\.com\/(@[\w.%-]+|channel\/UC[\w-]{22}|user\/[\w.%-]+)\/?$/i.test(yt)){d.querySelector('.err').textContent='Use a channel link like https://www.youtube.com/@handle';return}const row={youtube_url:yt||null,...(yt!==(c.youtube_url||'')?{youtube_channel_id:null,stats_error:null}:{}),name:fd.name.trim(),subscriber_count:Math.max(0,Math.round(n(fd.subscriber_count))),tagline:fd.tagline.trim()||null,monetization_status:fd.monetization_status,status:fd.status,partner_name:fd.partner_name.trim()||null,partner_share:Math.min(100,Math.max(0,n(fd.partner_share))),partner_basis:fd.partner_basis,initials:fd.initials.trim()||fd.name.trim().slice(0,2).toUpperCase(),color:fd.color,photo_url:photo,platform:c.platform||'YouTube'};
       const res=id?await sb.from('finance_channels').update(row).eq('id',id).select('id'):await sb.from('finance_channels').insert(row).select('id');
       if(res.error){d.querySelector('.err').textContent=res.error.message;return}d.close();toast(id?'Channel saved':'Channel added');refresh()};
   });

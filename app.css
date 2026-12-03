@@ -585,3 +585,14 @@ body.solo .main{margin:0;padding:14px;max-width:none}
 .lib-frame{margin-top:12px}
 .lib-notes{margin-top:10px;font-size:13.5px;color:var(--ink-2)}
 @media (max-width:640px){.lib-cols{grid-template-columns:1fr}.lib-search{width:100%}.lib-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* YouTube stats on channel tiles */
+.yt-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 0 4px;border-top:1px solid var(--hair);margin-top:0}
+.yt-stats small{display:block;font-size:11.5px;color:var(--ink-3)}
+.yt-stats b{font-family:var(--num);font-weight:700;font-size:15px;letter-spacing:-.2px}
+.yt-stats b em{font-style:normal;font-size:11.5px;margin-left:5px}
+.yt-stats .hint{font-size:11.5px;font-weight:600;color:var(--ink-3);font-family:inherit}
+.yt-stats.empty-yt{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--ink-3)}
+.yt-when{font-size:11.5px;color:var(--ink-3);display:flex;gap:5px;align-items:center;margin-bottom:12px}
+.yt-when.bad{color:var(--rose)}
+.ti.spin{display:inline-block;animation:ytspin 1s linear infinite}@keyframes ytspin{to{transform:rotate(360deg)}}
