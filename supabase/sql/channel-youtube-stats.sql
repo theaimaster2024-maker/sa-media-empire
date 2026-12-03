@@ -25,3 +25,6 @@ create policy channel_stats_daily_owner_read on public.channel_stats_daily for s
 -- Schedule: every day 10:00 Dhaka (04:00 UTC), pg_cron + pg_net call the channel-stats edge function
 -- with the public anon key. The function needs the secret YOUTUBE_API_KEY (YouTube Data API v3).
 -- select cron.schedule('channel-stats-daily','0 4 * * *', $$ select net.http_post(url:='https://<ref>.supabase.co/functions/v1/channel-stats', headers:=jsonb_build_object('Content-Type','application/json','Authorization','Bearer <anon key>'), body:='{}'::jsonb, timeout_milliseconds:=60000) $$);
+
+-- Blog comments for samediaempire.com live in public.blog_comments (see migration blog_comments_moderated):
+-- visitors insert (always 'pending'), the public reads only 'approved', the owner manages all in the Blog comments page.
