@@ -1,7 +1,7 @@
 'use strict';
 /* Video upload board — one tab per channel, a queue of ready videos, and a history.
-   Every signed-in team member can see and edit it. */
-const UP={channels:[],videos:[],cc:{},tab:localStorage.getItem('sa-upload-tab')||null,view:'queue',drag:null};
+   The owner sees every channel; team members see only the channels assigned to them. */
+const UP={channels:[],videos:[],cc:{},members:[],staff:[],tab:localStorage.getItem('sa-upload-tab')||null,view:'queue',drag:null};
 
 /* ── link helpers ── */
 function upHttps(v){try{const u=new URL(String(v||'').trim());return u.protocol==='https:'?u.href:null}catch{return null}}
@@ -32,7 +32,9 @@ async function upCopy(id,field){const v=UP.videos.find(x=>x.id===id);const text=
 async function renderUploads(){
   const v=$('#view');
   if(!UP.channels.length)v.innerHTML=head('Video upload','Finished videos for each channel, in the order they go up.')+'<div class="glass card empty"><div class="spin" style="margin:auto"></div></div>';
-  const [ch,vid,cm]=await Promise.all([sb.from('upload_channels').select('*').order('position'),sb.from('upload_videos').select('*').order('position'),sb.from('upload_video_comments').select('video_id')]);
+  const [ch,vid,cm,mem,st]=await Promise.all([sb.from('upload_channels').select('*').order('position'),sb.from('upload_videos').select('*').order('position'),sb.from('upload_video_comments').select('video_id'),
+    isOwner()?sb.from('upload_channel_members').select('channel_id,user_id'):Promise.resolve({data:[]}),isOwner()?sb.from('profiles').select('id,name,role').neq('role','owner').order('name'):Promise.resolve({data:[]})]);
+  UP.members=mem.data||[];UP.staff=st.data||[];
   const err=[ch,vid].find(r=>r.error);if(err){v.innerHTML=head('Video upload')+errorBox(err.error.message);return}
   UP.channels=ch.data||[];UP.videos=vid.data||[];UP.cc={};(cm.data||[]).forEach(r=>{UP.cc[r.video_id]=(UP.cc[r.video_id]||0)+1});
   if(!UP.channels.some(c=>c.id===UP.tab))UP.tab=UP.channels[0]?.id||null;
@@ -42,20 +44,21 @@ function drawUploads(){
   const c=upChannel(),v=$('#view');
   const count=(id,s)=>UP.videos.filter(x=>x.channel_id===id&&x.status===s).length;
   const tabs=UP.channels.map(ch=>`<button class="up-tab ${ch.id===c?.id?'on':''}" onclick="upSelect('${ch.id}')">${ch.photo_url?`<img src="${esc(ch.photo_url)}" alt="">`:`<span class="up-dot" style="background:${esc(ch.color||'#0E7C74')}">${esc(ch.name[0]||'?')}</span>`}<span>${esc(ch.name)}</span><b>${count(ch.id,'ready')}</b>${count(ch.id,'draft')?`<b class="up-draftcount" title="Waiting for approval">${count(ch.id,'draft')}</b>`:''}</button>`).join('');
-  if(!c){v.innerHTML=head('Video upload','Finished videos for each channel, in the order they go up.')+`<div class="glass card empty"><i class="ti ti-brand-youtube"></i><b>No channels yet</b>Add a channel to start lining up videos.<div style="margin-top:14px"><button class="btn btn-primary" onclick="upEditChannel()"><i class="ti ti-plus"></i>Add channel</button></div></div>`;return}
+  if(!c){v.innerHTML=head('Video upload','Finished videos for each channel, in the order they go up.')+(isOwner()?`<div class="glass card empty"><i class="ti ti-brand-youtube"></i><b>No channels yet</b>Add a channel to start lining up videos.<div style="margin-top:14px"><button class="btn btn-primary" onclick="upEditChannel()"><i class="ti ti-plus"></i>Add channel</button></div></div>`:`<div class="glass card empty"><i class="ti ti-lock"></i><b>No channels assigned to you yet</b>Ask the owner to add you to the channels you work on.</div>`);return}
   const ready=upList('ready'),done=upList('uploaded'),drafts=upList('draft'),rejected=upList('not_approved'),short=upIsShort(c);
   v.innerHTML=head('Video upload','Finished videos for each channel, in the order they go up.',`<button class="btn btn-ghost" onclick="renderUploads()"><i class="ti ti-refresh"></i>Refresh</button><button class="btn btn-primary" onclick="upEditVideo()"><i class="ti ti-plus"></i>Add video</button>`)+
-  `<div class="up-tabs">${tabs}<button class="up-tab add" onclick="upEditChannel()" title="Add channel"><i class="ti ti-plus"></i><span>Add channel</span></button></div>
+  `<div class="up-tabs">${tabs}${isOwner()?`<button class="up-tab add" onclick="upEditChannel()" title="Add channel"><i class="ti ti-plus"></i><span>Add channel</span></button>`:''}</div>
   <div class="up-bar">
-    <div class="seg">${[['draft',`Draft (${drafts.length})`],['queue',`To upload (${ready.length})`],['history',`Uploaded (${done.length})`],['rejected',`Not approved (${rejected.length})`]].map(([k,l])=>`<button class="${UP.view===k?'on':''}" onclick="UP.view='${k}';drawUploads()">${l}</button>`).join('')}</div>
-    <div class="up-chan"><span class="pill ${c.format==='short'?'sun':''}">${c.format==='short'?'Shorts channel':'Long videos'}</span>${ytLink(c.youtube_url)?`<a class="btn btn-ghost btn-sm" href="${esc(ytLink(c.youtube_url))}" target="_blank" rel="noopener noreferrer"><i class="ti ti-external-link"></i>Open channel</a>`:''}
-      <details class="menu"><summary class="icon-btn" aria-label="Channel options"><i class="ti ti-dots"></i></summary><div class="menu-pop"><button onclick="upEditChannel('${c.id}')">Edit channel</button>${upCanManage()?`<button class="danger" onclick="upDeleteChannel('${c.id}')">Delete channel</button>`:''}</div></details></div>
+    <div class="seg">${[['draft',`Draft (${drafts.length})`],['queue',`To upload (${ready.length})`],['history',`Uploaded (${done.length})`],['rejected',`Not approved (${rejected.length})`],['assets',`Assets${caCount(c.id)!=null?` (${caCount(c.id)})`:''}`]].map(([k,l])=>`<button class="${UP.view===k?'on':''}" onclick="UP.view='${k}';drawUploads()">${l}</button>`).join('')}</div>
+    <div class="up-chan">${isOwner()?upTeamLabel(c):''}<span class="pill ${c.format==='short'?'sun':''}">${c.format==='short'?'Shorts channel':'Long videos'}</span>${ytLink(c.youtube_url)?`<a class="btn btn-ghost btn-sm" href="${esc(ytLink(c.youtube_url))}" target="_blank" rel="noopener noreferrer"><i class="ti ti-external-link"></i>Open channel</a>`:''}
+      <details class="menu"><summary class="icon-btn" aria-label="Channel options"><i class="ti ti-dots"></i></summary><div class="menu-pop"><button onclick="upEditChannel('${c.id}')">Edit channel</button>${isOwner()?`<button class="danger" onclick="upDeleteChannel('${c.id}')">Delete channel</button>`:''}</div></details></div>
   </div>
   ${upBody(c,{ready,done,drafts,rejected})}`;
   if(UP.view==='queue')upBindDrag();
 }
 
 function upBody(c,{ready,done,drafts,rejected}){
+  if(UP.view==='assets')return caBody(c);
   const cls=`up-grid ${upIsShort(c)?'short':''}`;
   if(UP.view==='draft')return drafts.length?`<div class="up-note-bar"><i class="ti ti-info-circle"></i>${upIsShort(c)?'Review each short.':'Check each video and its thumbnail.'} Approve sends it to <b>To upload</b>; Not approve moves it to <b>Not approved</b>.</div><div class="${cls}">${drafts.map(x=>upDraftCard(x,c)).join('')}</div>`:`<div class="glass card empty"><i class="ti ti-file-check"></i><b>No drafts waiting for ${esc(c.name)}</b>New ${upIsShort(c)?'shorts':'videos'} show up here first, so they can be approved before upload.</div>`;
   if(UP.view==='rejected')return rejected.length?`<div class="${cls}">${rejected.map(x=>upRejectedCard(x,c)).join('')}</div>`:`<div class="glass card empty"><i class="ti ti-circle-x"></i><b>Nothing here</b>${upIsShort(c)?'Shorts':'Videos'} that are not approved are kept here, so nothing is lost.</div>`;
@@ -311,6 +314,18 @@ function upEditVideo(id){
 }
 
 /* ── channel tabs ── */
+function upTeamLabel(c){
+  const ids=UP.members.filter(m=>m.channel_id===c.id).map(m=>m.user_id);
+  const names=UP.staff.filter(p=>ids.includes(p.id)).map(p=>esc(p.name.split(' ')[0]));
+  return `<span class="up-team" title="Who can see this channel besides you"><i class="ti ti-users"></i>${names.length?names.join(', '):'Only you'}</span>`;
+}
+async function upSaveMembers(channelId,picked){
+  const now=UP.members.filter(m=>m.channel_id===channelId).map(m=>m.user_id);
+  const add=picked.filter(id=>!now.includes(id)),drop=now.filter(id=>!picked.includes(id));
+  if(add.length){const r=await sb.from('upload_channel_members').insert(add.map(user_id=>({channel_id:channelId,user_id})));if(r.error)return r.error.message}
+  if(drop.length){const r=await sb.from('upload_channel_members').delete().eq('channel_id',channelId).in('user_id',drop);if(r.error)return r.error.message}
+  return null;
+}
 function upEditChannel(id){
   const c=id?UP.channels.find(x=>x.id===id):{};let photo=c.photo_url||null;
   dialog(`<form><h2>${id?'Edit channel':'Add channel'}</h2><p class="dlg-sub">Each channel gets its own tab and its own queue.</p>
@@ -318,6 +333,7 @@ function upEditChannel(id){
     <label class="fld"><span>Channel name</span><input class="inp" name="name" required maxlength="60" value="${esc(c.name||'')}"></label>
     <label class="fld"><span>Type of videos</span><select class="inp" name="format"><option value="long">Long videos (video, thumbnail, title, description)</option><option value="short" ${c.format==='short'?'selected':''}>Shorts (video, title, description)</option></select></label>
     <label class="fld"><span>YouTube channel link (optional)</span><input class="inp" name="youtube_url" type="url" value="${esc(c.youtube_url||'')}" placeholder="https://www.youtube.com/@…"></label>
+    ${isOwner()?`<div class="fld"><span>Who can see this channel</span><div class="up-members">${UP.staff.length?UP.staff.map(p=>`<label class="chk"><input type="checkbox" name="member" value="${p.id}" ${id&&UP.members.some(m=>m.channel_id===id&&m.user_id===p.id)?'checked':''}><span>${esc(p.name)}</span><small>${esc(p.role)}</small></label>`).join(''):'<small class="hint">No team members yet.</small>'}</div><small class="hint">You always see every channel. Team members see only the channels ticked for them.</small></div>`:''}
     <p class="err" role="alert"></p><footer><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" type="submit">${id?'Save channel':'Add channel'}</button></footer></form>`,d=>{
     d.querySelector('#ph-in').onchange=async e=>{const file=e.target.files[0];if(!file)return;const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(file)});photo=await resizeImage(url,128);d.querySelector('#ph').innerHTML=`<img class="avatar" src="${photo}" style="width:56px;height:56px">`};
     d.querySelector('form').onsubmit=async e=>{e.preventDefault();const fd=Object.fromEntries(new FormData(e.target)),err=d.querySelector('.err');
@@ -326,11 +342,12 @@ function upEditChannel(id){
       let r;if(id)r=await sb.from('upload_channels').update(row).eq('id',id).select('id');
       else r=await sb.from('upload_channels').insert({...row,position:Math.max(0,...UP.channels.map(x=>x.position))+1,created_by:user.id}).select('id');
       if(r.error){err.textContent=r.error.message;return}if(!id&&r.data?.[0]){UP.tab=r.data[0].id;localStorage.setItem('sa-upload-tab',UP.tab)}
+      if(isOwner()){const cid=id||r.data?.[0]?.id;const picked=[...e.target.querySelectorAll('input[name=member]:checked')].map(x=>x.value);const m=cid&&await upSaveMembers(cid,picked);if(m){err.textContent='Channel saved, but team access was not: '+m;return}}
       d.close();toast(id?'Channel saved':'Channel added');renderUploads()};
   });
 }
 async function upDeleteChannel(id){
-  const c=UP.channels.find(x=>x.id===id);if(!c||!upCanManage())return;
+  const c=UP.channels.find(x=>x.id===id);if(!c||!isOwner())return;
   const n=UP.videos.filter(v=>v.channel_id===id).length;
   if(!await confirmDialog(`Delete the ${esc(c.name)} tab?`,`${n?`Its ${n} video entr${n===1?'y':'ies'} (queue and history) will be deleted too. `:''}Files in Google Drive are not touched. This can’t be undone.`,'Delete channel'))return;
   const r=await sb.from('upload_channels').delete().eq('id',id);if(r.error){toast(r.error.message);return}
