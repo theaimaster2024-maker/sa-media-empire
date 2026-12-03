@@ -22,6 +22,6 @@ alter table public.channel_stats_daily enable row level security;
 create policy channel_stats_daily_owner_read on public.channel_stats_daily for select to authenticated
   using (exists(select 1 from public.profiles where id=(select auth.uid()) and role='owner'));
 
--- Schedule: every day 02:15 Dhaka (20:15 UTC), pg_cron + pg_net call the channel-stats edge function
+-- Schedule: every day 10:00 Dhaka (04:00 UTC), pg_cron + pg_net call the channel-stats edge function
 -- with the public anon key. The function needs the secret YOUTUBE_API_KEY (YouTube Data API v3).
--- select cron.schedule('channel-stats-daily','15 20 * * *', $$ select net.http_post(url:='https://<ref>.supabase.co/functions/v1/channel-stats', headers:=jsonb_build_object('Content-Type','application/json','Authorization','Bearer <anon key>'), body:='{}'::jsonb, timeout_milliseconds:=60000) $$);
+-- select cron.schedule('channel-stats-daily','0 4 * * *', $$ select net.http_post(url:='https://<ref>.supabase.co/functions/v1/channel-stats', headers:=jsonb_build_object('Content-Type','application/json','Authorization','Bearer <anon key>'), body:='{}'::jsonb, timeout_milliseconds:=60000) $$);
