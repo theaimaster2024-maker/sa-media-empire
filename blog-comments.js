@@ -1,6 +1,6 @@
 /* Blog comments from samediaempire.com: owner reads, approves, replies or deletes. */
 const BC={rows:[],tab:'pending'};
-const BC_POSTS={'is-ytescrow-legit':'Is YTEscrow legit?'};
+const BC_POSTS={'is-ytescrow-legit':'Is YTEscrow legit?','how-to-check-a-youtube-channel-before-buying':'How to check a channel before buying','how-to-sell-a-youtube-channel-safely':'How to sell a channel safely'};
 async function renderBlogComments(){
   $('#view').innerHTML=head('Blog comments','Comments from samediaempire.com. Nothing shows on the site until you approve it.',`<a class="btn btn-ghost" href="https://samediaempire.com/blog.html" target="_blank" rel="noopener"><i class="ti ti-external-link"></i>Open blog</a>`)+'<div class="glass card"><div class="empty">Loading…</div></div>';
   const {data,error}=await sb.from('blog_comments').select('*').order('created_at',{ascending:false}).limit(500);
