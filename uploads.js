@@ -41,14 +41,13 @@ async function renderUploads(){
 function drawUploads(){
   const c=upChannel(),v=$('#view');
   const count=(id,s)=>UP.videos.filter(x=>x.channel_id===id&&x.status===s).length;
-  const tabs=UP.channels.map(ch=>`<button class="up-tab ${ch.id===c?.id?'on':''}" onclick="upSelect('${ch.id}')">${ch.photo_url?`<img src="${esc(ch.photo_url)}" alt="">`:`<span class="up-dot" style="background:${esc(ch.color||'#0E7C74')}">${esc(ch.name[0]||'?')}</span>`}<span>${esc(ch.name)}</span><b>${count(ch.id,'ready')}</b>${ch.format==='short'&&count(ch.id,'draft')?`<b class="up-draftcount" title="Waiting for approval">${count(ch.id,'draft')}</b>`:''}</button>`).join('');
+  const tabs=UP.channels.map(ch=>`<button class="up-tab ${ch.id===c?.id?'on':''}" onclick="upSelect('${ch.id}')">${ch.photo_url?`<img src="${esc(ch.photo_url)}" alt="">`:`<span class="up-dot" style="background:${esc(ch.color||'#0E7C74')}">${esc(ch.name[0]||'?')}</span>`}<span>${esc(ch.name)}</span><b>${count(ch.id,'ready')}</b>${count(ch.id,'draft')?`<b class="up-draftcount" title="Waiting for approval">${count(ch.id,'draft')}</b>`:''}</button>`).join('');
   if(!c){v.innerHTML=head('Video upload','Finished videos for each channel, in the order they go up.')+`<div class="glass card empty"><i class="ti ti-brand-youtube"></i><b>No channels yet</b>Add a channel to start lining up videos.<div style="margin-top:14px"><button class="btn btn-primary" onclick="upEditChannel()"><i class="ti ti-plus"></i>Add channel</button></div></div>`;return}
   const ready=upList('ready'),done=upList('uploaded'),drafts=upList('draft'),rejected=upList('not_approved'),short=upIsShort(c);
-  if(!short&&['draft','rejected'].includes(UP.view))UP.view='queue';
   v.innerHTML=head('Video upload','Finished videos for each channel, in the order they go up.',`<button class="btn btn-ghost" onclick="renderUploads()"><i class="ti ti-refresh"></i>Refresh</button><button class="btn btn-primary" onclick="upEditVideo()"><i class="ti ti-plus"></i>Add video</button>`)+
   `<div class="up-tabs">${tabs}<button class="up-tab add" onclick="upEditChannel()" title="Add channel"><i class="ti ti-plus"></i><span>Add channel</span></button></div>
   <div class="up-bar">
-    <div class="seg">${(short?[['draft',`Draft (${drafts.length})`],['queue',`To upload (${ready.length})`],['history',`Uploaded (${done.length})`],['rejected',`Not approved (${rejected.length})`]]:[['queue',`To upload (${ready.length})`],['history',`History (${done.length})`]]).map(([k,l])=>`<button class="${UP.view===k?'on':''}" onclick="UP.view='${k}';drawUploads()">${l}</button>`).join('')}</div>
+    <div class="seg">${[['draft',`Draft (${drafts.length})`],['queue',`To upload (${ready.length})`],['history',`Uploaded (${done.length})`],['rejected',`Not approved (${rejected.length})`]].map(([k,l])=>`<button class="${UP.view===k?'on':''}" onclick="UP.view='${k}';drawUploads()">${l}</button>`).join('')}</div>
     <div class="up-chan"><span class="pill ${c.format==='short'?'sun':''}">${c.format==='short'?'Shorts channel':'Long videos'}</span>${ytLink(c.youtube_url)?`<a class="btn btn-ghost btn-sm" href="${esc(ytLink(c.youtube_url))}" target="_blank" rel="noopener noreferrer"><i class="ti ti-external-link"></i>Open channel</a>`:''}
       <details class="menu"><summary class="icon-btn" aria-label="Channel options"><i class="ti ti-dots"></i></summary><div class="menu-pop"><button onclick="upEditChannel('${c.id}')">Edit channel</button>${upCanManage()?`<button class="danger" onclick="upDeleteChannel('${c.id}')">Delete channel</button>`:''}</div></details></div>
   </div>
@@ -58,15 +57,15 @@ function drawUploads(){
 
 function upBody(c,{ready,done,drafts,rejected}){
   const cls=`up-grid ${upIsShort(c)?'short':''}`;
-  if(UP.view==='draft')return drafts.length?`<div class="up-note-bar"><i class="ti ti-info-circle"></i>Review each short. Approve sends it to <b>To upload</b>; Not approve moves it to <b>Not approved</b>.</div><div class="${cls}">${drafts.map(x=>upDraftCard(x,c)).join('')}</div>`:`<div class="glass card empty"><i class="ti ti-file-check"></i><b>No drafts waiting for ${esc(c.name)}</b>New shorts show up here first, so they can be approved before upload.</div>`;
-  if(UP.view==='rejected')return rejected.length?`<div class="${cls}">${rejected.map(x=>upRejectedCard(x,c)).join('')}</div>`:`<div class="glass card empty"><i class="ti ti-circle-x"></i><b>Nothing here</b>Shorts that are not approved are kept here, so nothing is lost.</div>`;
+  if(UP.view==='draft')return drafts.length?`<div class="up-note-bar"><i class="ti ti-info-circle"></i>${upIsShort(c)?'Review each short.':'Check each video and its thumbnail.'} Approve sends it to <b>To upload</b>; Not approve moves it to <b>Not approved</b>.</div><div class="${cls}">${drafts.map(x=>upDraftCard(x,c)).join('')}</div>`:`<div class="glass card empty"><i class="ti ti-file-check"></i><b>No drafts waiting for ${esc(c.name)}</b>New ${upIsShort(c)?'shorts':'videos'} show up here first, so they can be approved before upload.</div>`;
+  if(UP.view==='rejected')return rejected.length?`<div class="${cls}">${rejected.map(x=>upRejectedCard(x,c)).join('')}</div>`:`<div class="glass card empty"><i class="ti ti-circle-x"></i><b>Nothing here</b>${upIsShort(c)?'Shorts':'Videos'} that are not approved are kept here, so nothing is lost.</div>`;
   if(UP.view==='queue')return ready.length?`<div id="up-list" class="${cls}">${ready.map((x,i)=>upCard(x,i,c)).join('')}</div>`:upEmpty(c);
   return done.length?`<div class="${cls}">${done.map(x=>upHistoryRow(x,c)).join('')}</div>`:'<div class="glass card empty"><i class="ti ti-history"></i><b>Nothing uploaded yet</b>Videos you mark as uploaded show up here.</div>';
 }
 function upDraftCard(x,c){
-  const poster=upPoster(x,c);
-  return `<article class="glass up-tile short" tabindex="0" role="button" aria-label="Open ${esc(x.title)}" onclick="upDetail('${x.id}')" onkeydown="if(event.key==='Enter')upDetail('${x.id}')">
-    <div class="up-poster">${poster?`<img src="${esc(poster)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<i class="ti ti-player-play-filled up-poster-ic"></i><span class="up-flag">Needs approval</span></div>
+  const poster=upPoster(x,c),short=upIsShort(c),noThumb=!short&&!thumbSrc(x.thumbnail_url);
+  return `<article class="glass up-tile ${short?'short':''}" tabindex="0" role="button" aria-label="Open ${esc(x.title)}" onclick="upDetail('${x.id}')" onkeydown="if(event.key==='Enter')upDetail('${x.id}')">
+    <div class="up-poster">${poster?`<img src="${esc(poster)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<i class="ti ti-player-play-filled up-poster-ic"></i><span class="up-flag">Needs approval</span>${noThumb?'<span class="up-warn">No thumbnail yet</span>':''}</div>
     <div class="up-tile-body"><h3>${esc(x.title)}</h3>${upCC(x)}
       <div class="up-tile-foot" onclick="event.stopPropagation()">
         <button class="btn btn-primary btn-sm" onclick="upApprove('${x.id}')"><i class="ti ti-check"></i>Approve</button>
@@ -75,7 +74,7 @@ function upDraftCard(x,c){
 }
 function upRejectedCard(x,c){
   const poster=upPoster(x,c);
-  return `<article class="glass up-tile short done" tabindex="0" role="button" aria-label="Open ${esc(x.title)}" onclick="upDetail('${x.id}')" onkeydown="if(event.key==='Enter')upDetail('${x.id}')">
+  return `<article class="glass up-tile ${upIsShort(c)?'short':''} done" tabindex="0" role="button" aria-label="Open ${esc(x.title)}" onclick="upDetail('${x.id}')" onkeydown="if(event.key==='Enter')upDetail('${x.id}')">
     <div class="up-poster">${poster?`<img src="${esc(poster)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<i class="ti ti-player-play-filled up-poster-ic"></i><span class="up-warn">Not approved</span></div>
     <div class="up-tile-body"><h3>${esc(x.title)}</h3>${upCC(x)}${x.reviewed_at?`<small>Rejected ${new Date(x.reviewed_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</small>`:''}
       <div class="up-tile-foot" onclick="event.stopPropagation()">
@@ -87,7 +86,9 @@ async function upSetStatus(id,patch,msg,view){
   if(r.error){toast(r.error.message);return}
   upCloseDialogs();toast(msg);if(view)UP.view=view;renderUploads();
 }
-function upApprove(id){
+async function upApprove(id){
+  const v=UP.videos.find(x=>x.id===id),ch=UP.channels.find(k=>k.id===v?.channel_id);
+  if(v&&ch&&!upIsShort(ch)&&!thumbSrc(v.thumbnail_url)&&!await confirmDialog('Approve without a thumbnail?','This video has no thumbnail yet. You can add it later from Edit.','Approve anyway',false))return;
   const max=Math.max(0,...UP.videos.filter(v=>v.status==='ready'&&v.channel_id===UP.videos.find(x=>x.id===id)?.channel_id).map(v=>v.position));
   return upSetStatus(id,{status:'ready',position:max+1,reviewed_by:user.id,reviewed_at:new Date().toISOString()},'Approved — moved to To upload');
 }
@@ -183,7 +184,7 @@ function upReject(id){
 }
 function upBackToDraft(id){return upSetStatus(id,{status:'draft',reviewed_by:null,reviewed_at:null},'Back in Draft','draft')}
 function upEmpty(c){return `<div class="glass card empty"><i class="ti ti-cloud-upload"></i><b>No videos waiting for ${esc(c.name)}</b>Add a finished video with its Drive link, title and description.<div style="margin-top:14px"><button class="btn btn-primary" onclick="upEditVideo()"><i class="ti ti-plus"></i>Add video</button></div></div>`}
-function upSelect(id){UP.tab=id;localStorage.setItem('sa-upload-tab',id);const c=UP.channels.find(k=>k.id===id);UP.view=c&&upIsShort(c)&&UP.videos.some(v=>v.channel_id===id&&v.status==='draft')?'draft':'queue';drawUploads()}
+function upSelect(id){UP.tab=id;localStorage.setItem('sa-upload-tab',id);const c=UP.channels.find(k=>k.id===id);UP.view=c&&UP.videos.some(v=>v.channel_id===id&&v.status==='draft')?'draft':'queue';drawUploads()}
 
 /* ── tiles (small cards) + detail view ── */
 function upPoster(x,c){
@@ -304,8 +305,8 @@ function upEditVideo(id){
       if(th&&!upHttps(th)){err.textContent='The thumbnail link must start with https://';return}
       const row={title:fd.title.trim(),description:fd.description.trim()||null,drive_url:drive||null,thumbnail_url:short?null:(th||null),notes:fd.notes.trim()||null};
       let r;if(id)r=await sb.from('upload_videos').update(row).eq('id',id).select('id');
-      else{const st=short?'draft':'ready';const max=Math.max(0,...UP.videos.filter(v=>v.channel_id===ch.id&&v.status===st).map(v=>v.position));r=await sb.from('upload_videos').insert({...row,status:st,channel_id:ch.id,position:max+1,created_by:user.id}).select('id')}
-      if(r.error){err.textContent=r.error.message;return}upCloseDialogs();toast(id?'Changes saved':short?'Added to Draft — waiting for approval':'Video added to the queue');UP.view=id?UP.view:(short?'draft':'queue');renderUploads()};
+      else{const st='draft';const max=Math.max(0,...UP.videos.filter(v=>v.channel_id===ch.id&&v.status===st).map(v=>v.position));r=await sb.from('upload_videos').insert({...row,status:st,channel_id:ch.id,position:max+1,created_by:user.id}).select('id')}
+      if(r.error){err.textContent=r.error.message;return}upCloseDialogs();toast(id?'Changes saved':'Added to Draft — waiting for approval');UP.view=id?UP.view:'draft';renderUploads()};
   });
 }
 
