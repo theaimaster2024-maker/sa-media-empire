@@ -2,7 +2,7 @@
 /* Channel assets: logos, banners, character images and any other files for one upload channel.
    Files are in the private "channel-assets" bucket at <channel id>/<file>; only the owner and the
    channel's assigned staff can see them. */
-const CA={byChannel:{},urls:{},kind:'all'};
+const CA={byChannel:{},urls:{},kind:'all',selecting:false,picked:new Set()};
 const CA_KINDS=[['logo','Logo'],['banner','Banner'],['character','Character'],['thumbnail','Thumbnail'],['other','Other']];
 const CA_BUCKET='channel-assets';
 
@@ -29,18 +29,22 @@ function caBody(c){
   const counts=k=>list.filter(a=>a.kind===k).length;
   const shown=CA.kind==='all'?list:list.filter(a=>a.kind===CA.kind);
   const chips=[['all',`All (${list.length})`],...CA_KINDS.map(([k,l])=>[k,`${l} (${counts(k)})`])].map(([k,l])=>`<button class="ca-chip ${CA.kind===k?'on':''}" onclick="CA.kind='${k}';drawUploads()">${l}</button>`).join('');
-  return `<div class="ca-head"><div class="ca-chips">${chips}</div><button class="btn btn-primary btn-sm" onclick="caAdd('${c.id}')"><i class="ti ti-upload"></i>Add files</button></div>
+  const sel=CA.selecting,np=CA.picked.size;
+  const actions=sel?`<span class="hint">${np} selected</span><button class="btn btn-ghost btn-sm" onclick="caSelectAll('${c.id}')">Select all</button><button class="btn btn-danger btn-sm" ${np?'':'disabled'} onclick="caDeletePicked('${c.id}')"><i class="ti ti-trash"></i>Delete${np?` (${np})`:''}</button><button class="btn btn-ghost btn-sm" onclick="caSelect(false)">Cancel</button>`
+    :`${list.length?`<button class="btn btn-ghost btn-sm" onclick="caSelect(true)"><i class="ti ti-checkbox"></i>Select</button>`:''}<button class="btn btn-primary btn-sm" onclick="caAdd('${c.id}')"><i class="ti ti-upload"></i>Add files</button>`;
+  return `<div class="ca-head"><div class="ca-chips">${chips}</div><div class="ca-tools">${actions}</div></div>
   ${shown.length?`<div class="ca-grid">${shown.map(caTile).join('')}</div>`:`<div class="glass card empty"><i class="ti ti-photo"></i><b>${list.length?'Nothing in this group':`No assets for ${esc(c.name)} yet`}</b>Keep the channel's logo, banner, character images and any other files here, so the whole team uses the same ones.<div style="margin-top:14px"><button class="btn btn-primary" onclick="caAdd('${c.id}')"><i class="ti ti-upload"></i>Add files</button></div></div>`}`;
 }
 function caTile(a){
   const u=CA.urls[a.file_path]?.url,kind=(CA_KINDS.find(k=>k[0]===a.kind)||[,'Other'])[1];
-  const canDel=isOwner()||a.created_by===user.id;
-  return `<article class="glass ca-tile">
-    <a class="ca-prev" ${u?`href="${esc(u)}" target="_blank" rel="noopener"`:''} title="Open ${esc(a.name)}">${u&&caIsImage(a)?`<img src="${esc(u)}" alt="${esc(a.name)}" loading="lazy">`:`<i class="ti ti-file"></i>`}</a>
+  const on=CA.picked.has(a.id);
+  return `<article class="glass ca-tile ${CA.selecting?'selecting':''} ${on?'picked':''}" ${CA.selecting?`onclick="caPick('${a.id}')"`:''}>
+    ${CA.selecting?`<span class="ca-check">${on?'<i class="ti ti-check"></i>':''}</span>`:''}
+    <a class="ca-prev" ${u&&!CA.selecting?`href="${esc(u)}" target="_blank" rel="noopener"`:''} title="Open ${esc(a.name)}">${u&&caIsImage(a)?`<img src="${esc(u)}" alt="${esc(a.name)}" loading="lazy">`:`<i class="ti ti-file"></i>`}</a>
     <div class="ca-body"><b title="${esc(a.name)}">${esc(a.name)}</b><small><span class="pill">${kind}</span>${caSize(a.size_bytes)}</small>
       <div class="ca-actions">${u?`<a class="btn btn-ghost btn-sm" href="${esc(u)}&download=${encodeURIComponent(a.name)}" title="Download"><i class="ti ti-download"></i></a>`:''}
         <button class="btn btn-ghost btn-sm" onclick="caRename('${a.id}','${a.channel_id}')" title="Rename or change group"><i class="ti ti-pencil"></i></button>
-        ${canDel?`<button class="btn btn-ghost btn-sm" onclick="caDelete('${a.id}','${a.channel_id}')" title="Delete"><i class="ti ti-trash"></i></button>`:''}</div></div></article>`;
+        <button class="btn btn-ghost btn-sm ca-del" onclick="caDelete('${a.id}','${a.channel_id}')" title="Delete"><i class="ti ti-trash"></i>Delete</button></div></div></article>`;
 }
 function caAdd(channelId){
   const c=UP.channels.find(x=>x.id===channelId);if(!c)return;
@@ -82,4 +86,16 @@ async function caDelete(id,channelId){
   const r=await sb.from('channel_assets').delete().eq('id',id);if(r.error){toast(r.error.message);return}
   await sb.storage.from(CA_BUCKET).remove([a.file_path]);
   toast('File deleted');await caLoad(channelId,true);drawUploads();
+}
+
+/* Select several files and delete them together. */
+function caSelect(on){CA.selecting=on;CA.picked=new Set();drawUploads()}
+function caPick(id){CA.picked.has(id)?CA.picked.delete(id):CA.picked.add(id);drawUploads()}
+function caSelectAll(channelId){const list=CA.byChannel[channelId]||[];(CA.kind==='all'?list:list.filter(a=>a.kind===CA.kind)).forEach(a=>CA.picked.add(a.id));drawUploads()}
+async function caDeletePicked(channelId){
+  const items=(CA.byChannel[channelId]||[]).filter(a=>CA.picked.has(a.id));if(!items.length)return;
+  if(!await confirmDialog(`Delete ${items.length} file${items.length>1?'s':''}?`,'They are removed for everyone on this channel. This can’t be undone.','Delete'))return;
+  const r=await sb.from('channel_assets').delete().in('id',items.map(a=>a.id));if(r.error){toast(r.error.message);return}
+  await sb.storage.from(CA_BUCKET).remove(items.map(a=>a.file_path));
+  CA.selecting=false;CA.picked=new Set();toast(`${items.length} file${items.length>1?'s':''} deleted`);await caLoad(channelId,true);drawUploads();
 }
