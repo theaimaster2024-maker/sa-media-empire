@@ -1,0 +1,6 @@
+-- Applied 2026-12-04 (migration finance_and_notes_owner_only), approved by Shakil.
+-- finance_channels, finance_income, finance_expenses, finance_payroll, finance_settings, finance_subscriptions,
+-- finance_audit, expenses and private_notes: every old policy dropped, one policy "owner_only" added:
+--   for all to authenticated using (public.is_owner()) with check (public.is_owner())
+-- Managers and employees can no longer read or change finance data through the API.
+-- Edge functions that use the service role (channel-stats, hisab-ai) are not affected.
