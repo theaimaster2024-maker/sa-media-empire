@@ -128,6 +128,7 @@ const PAGES={
   library:{t:'Library',i:'ti-books',g:'Workspace',all:1},
   comments:{t:'Blog comments',i:'ti-message-circle',g:'Workspace',owner:1},
   notes:{t:'Private notes',i:'ti-lock',g:'Workspace',owner:1},
+  team:{t:'Team',i:'ti-users',g:'Workspace',owner:1},
   settings:{t:'Settings',i:'ti-settings',g:'Workspace',owner:1}
 };
 function canSee(p){return isOwner()||(!!p.all&&!!profile)}
@@ -152,7 +153,7 @@ async function route(){
   const v=$('#view');
   try{
     if(pg==='channel'&&arg)return renderChannel(arg);
-    ({home:renderHome,dashboard:()=>{renderDashboard();apInbox()},hisab:renderHisab,transactions:renderTransactions,channels:renderChannels,partners:renderPartners,subscriptions:renderSubs,reports:renderReports,uploads:renderUploads,voice:renderVoice,library:renderLibrary,comments:renderBlogComments,notes:renderNotes,settings:renderSettings})[key]();
+    ({home:renderHome,team:renderTeam,dashboard:()=>{renderDashboard();apInbox()},hisab:renderHisab,transactions:renderTransactions,channels:renderChannels,partners:renderPartners,subscriptions:renderSubs,reports:renderReports,uploads:renderUploads,voice:renderVoice,library:renderLibrary,comments:renderBlogComments,notes:renderNotes,settings:renderSettings})[key]();
   }catch(e){console.error(e);v.innerHTML=errorBox(e.message)}
 }
 function errorBox(msg){return `<div class="glass card empty"><i class="ti ti-alert-circle"></i><b>Something didn’t load</b>${esc(msg)}<div style="margin-top:14px"><button class="btn btn-ghost" onclick="refresh()">Try again</button></div></div>`}
