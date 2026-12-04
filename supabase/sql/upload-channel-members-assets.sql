@@ -7,3 +7,7 @@
 -- channel_assets + private bucket "channel-assets" (<channel id>/<file>, 50 MB per file): logos, banners,
 -- character images and other files per channel, visible to the owner and that channel's staff.
 -- Starting assignments: Sadik -> RenderFit, HomeFit; Konik -> DailyRep, Neat Workouts.
+
+-- 2026-12-04 (migration upload_videos_owner_approves): trigger upload_videos_guard_approval.
+-- Managers: insert only as 'draft'; status changes allowed only not_approved->draft, ready->uploaded, uploaded->ready.
+-- Only the owner approves (draft->ready) or rejects (->not_approved). Server-side jobs (no auth user) are not limited.
