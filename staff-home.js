@@ -1,5 +1,5 @@
 'use strict';
-/* Home for team members: a welcome, their channels as large cards, and their tools.
+/* Home for managers: a welcome, their channels as large cards, and their tools.
    The owner can open it at #/home to see what the team sees. */
 async function renderHome(){
   const v=$('#view');

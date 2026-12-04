@@ -1,6 +1,6 @@
 'use strict';
 /* Video upload board — one tab per channel, a queue of ready videos, and a history.
-   The owner sees every channel; team members see only the channels assigned to them. */
+   The owner sees every channel; managers see only the channels assigned to them. */
 const UP={channels:[],videos:[],cc:{},members:[],staff:[],tab:localStorage.getItem('sa-upload-tab')||null,view:'queue',drag:null};
 
 /* ── link helpers ── */
@@ -333,7 +333,7 @@ function upEditChannel(id){
     <label class="fld"><span>Channel name</span><input class="inp" name="name" required maxlength="60" value="${esc(c.name||'')}"></label>
     <label class="fld"><span>Type of videos</span><select class="inp" name="format"><option value="long">Long videos (video, thumbnail, title, description)</option><option value="short" ${c.format==='short'?'selected':''}>Shorts (video, title, description)</option></select></label>
     <label class="fld"><span>YouTube channel link (optional)</span><input class="inp" name="youtube_url" type="url" value="${esc(c.youtube_url||'')}" placeholder="https://www.youtube.com/@…"></label>
-    ${isOwner()?`<div class="fld"><span>Who can see this channel</span><div class="up-members">${UP.staff.length?UP.staff.map(p=>`<label class="chk"><input type="checkbox" name="member" value="${p.id}" ${id&&UP.members.some(m=>m.channel_id===id&&m.user_id===p.id)?'checked':''}><span>${esc(p.name)}</span><small>${esc(p.role)}</small></label>`).join(''):'<small class="hint">No team members yet.</small>'}</div><small class="hint">You always see every channel. Team members see only the channels ticked for them.</small></div>`:''}
+    ${isOwner()?`<div class="fld"><span>Who can see this channel</span><div class="up-members">${UP.staff.length?UP.staff.map(p=>`<label class="chk"><input type="checkbox" name="member" value="${p.id}" ${id&&UP.members.some(m=>m.channel_id===id&&m.user_id===p.id)?'checked':''}><span>${esc(p.name)}</span><small>${esc(p.role)}</small></label>`).join(''):'<small class="hint">No managers yet.</small>'}</div><small class="hint">You always see every channel. Managers see only the channels ticked for them.</small></div>`:''}
     <p class="err" role="alert"></p><footer><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" type="submit">${id?'Save channel':'Add channel'}</button></footer></form>`,d=>{
     d.querySelector('#ph-in').onchange=async e=>{const file=e.target.files[0];if(!file)return;const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(file)});photo=await resizeImage(url,128);d.querySelector('#ph').innerHTML=`<img class="avatar" src="${photo}" style="width:56px;height:56px">`};
     d.querySelector('form').onsubmit=async e=>{e.preventDefault();const fd=Object.fromEntries(new FormData(e.target)),err=d.querySelector('.err');
