@@ -115,6 +115,7 @@ async function startApp(u){
 
 /* ── navigation ─────────────────────────────── */
 const PAGES={
+  home:{t:'Home',i:'ti-home',g:'',all:1,staffNav:1},
   dashboard:{t:'Dashboard',i:'ti-layout-dashboard',g:'',owner:1},
   hisab:{t:'Hisab',i:'ti-wallet',g:'Money',owner:1},
   transactions:{t:'Transactions',i:'ti-arrows-exchange',g:'Money',owner:1},
@@ -132,7 +133,7 @@ const PAGES={
 function canSee(p){return isOwner()||(!!p.all&&!!profile)}
 function buildNav(){
   let html='',g=null;
-  for(const [k,p] of Object.entries(PAGES)){if(!canSee(p))continue;if(p.g!==g){g=p.g;if(g)html+=`<div class="nav-group">${g}</div>`}html+=`<a href="#/${k}" data-pg="${k}"><i class="ti ${p.i}"></i>${p.t}</a>`}
+  for(const [k,p] of Object.entries(PAGES)){if(!canSee(p)||(p.staffNav&&isOwner()))continue;if(p.g!==g){g=p.g;if(g)html+=`<div class="nav-group">${g}</div>`}html+=`<a href="#/${k}" data-pg="${k}"><i class="ti ${p.i}"></i>${p.t}</a>`}
   $('#nav').innerHTML=html;
 }
 window.addEventListener('hashchange',route);
@@ -142,7 +143,7 @@ async function route(){
   const [pg,arg]=(location.hash.replace(/^#\/?/,'')||'').split('/');
   if(pg==='hisab-ai'&&isOwner()&&typeof renderHisabSolo==='function'){document.body.classList.add('solo');document.body.classList.remove('pg-hisab');document.title='Hisab AI · SA Media Empire';document.querySelectorAll('dialog[open]').forEach(d=>d.close());return renderHisabSolo()}
   document.body.classList.remove('solo');
-  let key=PAGES[pg]?pg:pg==='channel'?'channels':(isOwner()?'dashboard':'uploads');
+  let key=PAGES[pg]?pg:pg==='channel'?'channels':(isOwner()?'dashboard':'home');
   if(!canSee(PAGES[key])){$('#view').innerHTML=`<div class="blocked glass"><h1>This page is owner-only</h1><p>Your account can use the Video upload board, Voice and Library. Finance and private notes are for the owner.</p><a class="btn btn-primary" href="#/uploads" style="margin-right:8px">Go to Video upload</a><button class="btn btn-ghost" onclick="$('#logout').click()">Sign out</button></div>`;return}
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.pg===key));
   document.querySelectorAll('dialog[open]').forEach(d=>d.close());  document.body.classList.remove('nav-open');window.scrollTo(0,0);
@@ -151,7 +152,7 @@ async function route(){
   const v=$('#view');
   try{
     if(pg==='channel'&&arg)return renderChannel(arg);
-    ({dashboard:renderDashboard,hisab:renderHisab,transactions:renderTransactions,channels:renderChannels,partners:renderPartners,subscriptions:renderSubs,reports:renderReports,uploads:renderUploads,voice:renderVoice,library:renderLibrary,comments:renderBlogComments,notes:renderNotes,settings:renderSettings})[key]();
+    ({home:renderHome,dashboard:renderDashboard,hisab:renderHisab,transactions:renderTransactions,channels:renderChannels,partners:renderPartners,subscriptions:renderSubs,reports:renderReports,uploads:renderUploads,voice:renderVoice,library:renderLibrary,comments:renderBlogComments,notes:renderNotes,settings:renderSettings})[key]();
   }catch(e){console.error(e);v.innerHTML=errorBox(e.message)}
 }
 function errorBox(msg){return `<div class="glass card empty"><i class="ti ti-alert-circle"></i><b>Something didn’t load</b>${esc(msg)}<div style="margin-top:14px"><button class="btn btn-ghost" onclick="refresh()">Try again</button></div></div>`}
