@@ -17,7 +17,7 @@ function apAgo(t){const m=Math.round((Date.now()-new Date(t))/60000);if(m<2)retu
 
 /* Count next to "Video upload" in the menu, plus a one-time toast when new drafts arrive. */
 async function apBadge(){
-  if(!isOwner())return;
+  if(!isOwner())return apManagerBadge();
   const {count}=await sb.from('upload_videos').select('id',{count:'exact',head:true}).eq('status','draft');
   const a=document.querySelector('#nav a[data-pg="uploads"]');
   if(a){let b=a.querySelector('.nav-badge');if(!count){b?.remove()}else{if(!b){b=document.createElement('span');b.className='nav-badge';a.append(b)}b.textContent=count;b.title=`${count} waiting for your approval`}}
@@ -58,4 +58,15 @@ async function apApprove(id,btn){
   const r=await sb.from('upload_videos').update({status:'ready',position:(last?.[0]?.position||0)+1,reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq('id',id);
   if(r.error){toast(r.error.message);if(btn)btn.disabled=false;return}
   toast(`Approved: ${x.title}`);apInbox();apBadge();
+}
+
+/* Managers: count of their videos that were not approved, and a message when a new one comes back. */
+async function apManagerBadge(){
+  if(!profile||isOwner())return;
+  const {data}=await sb.from('upload_videos').select('id,title,reviewed_at').eq('status','not_approved').order('reviewed_at',{ascending:false});
+  const rows=data||[],a=document.querySelector('#nav a[data-pg="uploads"]');
+  if(a){let b=a.querySelector('.nav-badge');if(!rows.length){b?.remove()}else{if(!b){b=document.createElement('span');b.className='nav-badge';a.append(b)}b.textContent=rows.length;b.title=`${rows.length} not approved, needs your changes`}}
+  const key='sa-rej-seen-'+user.id,seen=Number(localStorage.getItem(key)||0);
+  const fresh=rows.filter(r=>r.reviewed_at&&new Date(r.reviewed_at).getTime()>seen);
+  if(fresh.length){toast(fresh.length===1?`Not approved: ${fresh[0].title}. Open Video upload to see the note.`:`${fresh.length} videos were not approved. Open Video upload to see the notes.`);localStorage.setItem(key,String(new Date(fresh[0].reviewed_at).getTime()))}
 }

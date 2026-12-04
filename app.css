@@ -696,3 +696,18 @@ body.solo .main{margin:0;padding:14px;max-width:none}
 .ca-tile.picked .ca-check{background:var(--teal);border-color:var(--teal)}
 .ca-actions .ca-del{margin-left:auto;color:var(--rose,#c2414b)}
 .ca-actions .ca-del i{margin-right:4px}
+
+/* not approved: notes and manager alert */
+.up-review-note{display:flex;gap:7px;align-items:flex-start;margin:6px 0 2px;padding:8px 10px;border-radius:12px;background:rgba(229,72,77,.08);color:var(--ink-2);font-size:12.5px;line-height:1.4}
+.up-review-note i{color:#C2414B;font-size:16px;flex:none;margin-top:1px}
+.up-review-note em{font-style:normal;color:var(--ink-3)}
+.up-note-bar.bad{background:rgba(229,72,77,.1)}.up-note-bar.bad i{color:#C2414B}
+.hm-rej{padding:20px 22px;margin-bottom:26px;border:1px solid rgba(229,72,77,.35);background:linear-gradient(135deg,rgba(255,240,240,.9),rgba(255,255,255,.75))}
+.hm-rej-head{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+.hm-rej-head>i{width:46px;height:46px;border-radius:14px;background:#E5484D;color:#fff;display:grid;place-items:center;font-size:22px;flex:none}
+.hm-rej-head h2{font-family:var(--serif);font-weight:500;font-size:21px}.hm-rej-head p{color:var(--ink-2);font-size:13px}
+.hm-rej-row{display:flex;gap:14px;align-items:center;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.8);border:1px solid var(--hair);margin-top:8px}
+.hm-rej-txt{flex:1;min-width:0;display:grid;gap:3px}.hm-rej-txt small{color:var(--ink-3);font-size:12px}
+.hm-rej-txt p{margin:2px 0 0;font-size:13.5px;color:var(--ink-2);line-height:1.45}
+.hm-rej-btns{display:flex;gap:6px;flex:none}
+@media (max-width:700px){.hm-rej-row{flex-wrap:wrap}.hm-rej-btns{width:100%;justify-content:flex-end}}

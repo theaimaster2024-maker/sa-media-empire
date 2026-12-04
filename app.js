@@ -108,7 +108,7 @@ async function startApp(u){
   $('#auth').style.display='none';$('#app').style.display='block';
   const name=profile?.name||u.email.split('@')[0];$('#me-name').textContent=name;$('#me-av').textContent=name[0].toUpperCase();$('#me-role').textContent=profile?.role||'';
   document.querySelectorAll('.brand-sub').forEach(el=>el.textContent=isOwner()?'Finance workspace':'Team workspace');
-  buildNav();if(isOwner()){setTimeout(()=>{window.bcBadge&&bcBadge();apBadge()},800);setInterval(()=>{if(!document.hidden)apBadge()},120000)}
+  buildNav();if(isOwner())setTimeout(()=>window.bcBadge&&bcBadge(),800);setTimeout(apBadge,900);setInterval(()=>{if(!document.hidden)apBadge()},120000);
   if(isOwner()){try{await loadData()}catch(e){$('#view').innerHTML=errorBox(e.message)}}
   route();
 }
