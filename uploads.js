@@ -39,6 +39,8 @@ async function renderUploads(){
   UP.channels=ch.data||[];UP.videos=vid.data||[];UP.cc={};(cm.data||[]).forEach(r=>{UP.cc[r.video_id]=(UP.cc[r.video_id]||0)+1});
   if(!UP.channels.some(c=>c.id===UP.tab))UP.tab=UP.channels[0]?.id||null;
   drawUploads();
+  if(UP.openAfterLoad){const id=UP.openAfterLoad;UP.openAfterLoad=null;if(UP.videos.some(x=>x.id===id))upDetail(id)}
+  if(isOwner())apBadge();
 }
 function drawUploads(){
   const c=upChannel(),v=$('#view');
@@ -60,7 +62,7 @@ function drawUploads(){
 function upBody(c,{ready,done,drafts,rejected}){
   if(UP.view==='assets')return caBody(c);
   const cls=`up-grid ${upIsShort(c)?'short':''}`;
-  if(UP.view==='draft')return drafts.length?`<div class="up-note-bar"><i class="ti ti-info-circle"></i>${upIsShort(c)?'Review each short.':'Check each video and its thumbnail.'} Approve sends it to <b>To upload</b>; Not approve moves it to <b>Not approved</b>.</div><div class="${cls}">${drafts.map(x=>upDraftCard(x,c)).join('')}</div>`:`<div class="glass card empty"><i class="ti ti-file-check"></i><b>No drafts waiting for ${esc(c.name)}</b>New ${upIsShort(c)?'shorts':'videos'} show up here first, so they can be approved before upload.</div>`;
+  if(UP.view==='draft')return drafts.length?`<div class="up-note-bar"><i class="ti ti-info-circle"></i>${upCanApprove()?`${upIsShort(c)?'Review each short.':'Check each video and its thumbnail.'} Approve sends it to <b>To upload</b>; Not approve moves it to <b>Not approved</b>.`:'These are waiting for the owner. Once approved they move to <b>To upload</b>, and you can upload them.'}</div><div class="${cls}">${drafts.map(x=>upDraftCard(x,c)).join('')}</div>`:`<div class="glass card empty"><i class="ti ti-file-check"></i><b>No drafts waiting for ${esc(c.name)}</b>New ${upIsShort(c)?'shorts':'videos'} show up here first, so they can be approved before upload.</div>`;
   if(UP.view==='rejected')return rejected.length?`<div class="${cls}">${rejected.map(x=>upRejectedCard(x,c)).join('')}</div>`:`<div class="glass card empty"><i class="ti ti-circle-x"></i><b>Nothing here</b>${upIsShort(c)?'Shorts':'Videos'} that are not approved are kept here, so nothing is lost.</div>`;
   if(UP.view==='queue')return ready.length?`<div id="up-list" class="${cls}">${ready.map((x,i)=>upCard(x,i,c)).join('')}</div>`:upEmpty(c);
   return done.length?`<div class="${cls}">${done.map(x=>upHistoryRow(x,c)).join('')}</div>`:'<div class="glass card empty"><i class="ti ti-history"></i><b>Nothing uploaded yet</b>Videos you mark as uploaded show up here.</div>';
@@ -71,8 +73,8 @@ function upDraftCard(x,c){
     <div class="up-poster">${poster?`<img src="${esc(poster)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<i class="ti ti-player-play-filled up-poster-ic"></i><span class="up-flag">Needs approval</span>${noThumb?'<span class="up-warn">No thumbnail yet</span>':''}</div>
     <div class="up-tile-body"><h3>${esc(x.title)}</h3>${upCC(x)}
       <div class="up-tile-foot" onclick="event.stopPropagation()">
-        <button class="btn btn-primary btn-sm" onclick="upApprove('${x.id}')"><i class="ti ti-check"></i>Approve</button>
-        <button class="btn btn-ghost btn-sm" onclick="upReject('${x.id}')"><i class="ti ti-x"></i>Not approve</button>
+        ${upCanApprove()?`<button class="btn btn-primary btn-sm" onclick="upApprove('${x.id}')"><i class="ti ti-check"></i>Approve</button>
+        <button class="btn btn-ghost btn-sm" onclick="upReject('${x.id}')"><i class="ti ti-x"></i>Not approve</button>`:`<span class="up-waiting"><i class="ti ti-clock"></i>Waiting for approval</span>`}
         <details class="menu"><summary class="icon-btn" aria-label="Options"><i class="ti ti-dots"></i></summary><div class="menu-pop"><button onclick="upDetail('${x.id}')">Open details</button><button onclick="upEditVideo('${x.id}')">Edit</button><button class="danger" onclick="upDeleteVideo('${x.id}')">Delete</button></div></details></div></div></article>`;
 }
 function upRejectedCard(x,c){
@@ -90,6 +92,7 @@ async function upSetStatus(id,patch,msg,view){
   upCloseDialogs();toast(msg);if(view)UP.view=view;renderUploads();
 }
 async function upApprove(id){
+  if(!upCanApprove())return toast('Only the owner can approve videos');
   const v=UP.videos.find(x=>x.id===id),ch=UP.channels.find(k=>k.id===v?.channel_id);
   if(v&&ch&&!upIsShort(ch)&&!thumbSrc(v.thumbnail_url)&&!await confirmDialog('Approve without a thumbnail?','This video has no thumbnail yet. You can add it later from Edit.','Approve anyway',false))return;
   const max=Math.max(0,...UP.videos.filter(v=>v.status==='ready'&&v.channel_id===UP.videos.find(x=>x.id===id)?.channel_id).map(v=>v.position));
@@ -171,6 +174,7 @@ function upInitComments(dl,videoId){
   upLoadComments(dl,videoId);
 }
 function upReject(id){
+  if(!upCanApprove())return toast('Only the owner can approve or reject videos');
   const x=UP.videos.find(v=>v.id===id);if(!x)return;
   dialog(`<form><h2>Not approve this video</h2><p class="dlg-sub">${esc(x.title)}</p>
     <div class="fld"><span>Why? (optional)</span><div id="rj-cmp"></div><span class="hint">Your manager will see this note on the video. Type it, record your voice, or add screenshots.</span></div>
@@ -235,7 +239,7 @@ function upDetail(id){
       </div>
     </div>
     <section class="up-cmts"><h3>Comments <small id="up-cmt-count"></small></h3><div id="up-cmt-list"><div class="spin" style="margin:12px auto"></div></div><div id="up-cmt-compose"></div><p class="err" id="up-cmt-err" role="alert"></p><button type="button" class="btn btn-primary btn-sm" id="up-cmt-send"><i class="ti ti-send"></i>Post comment</button></section>
-    <footer>${yt?`<a class="btn btn-ghost" href="${esc(yt)}" target="_blank" rel="noopener noreferrer" style="margin-right:auto"><i class="ti ti-brand-youtube"></i>Watch on YouTube</a>`:''}<button class="btn btn-ghost" onclick="upEditVideo('${x.id}')"><i class="ti ti-pencil"></i>Edit</button>${draft?`<button class="btn btn-ghost" onclick="upReject('${x.id}')"><i class="ti ti-x"></i>Not approve</button><button class="btn btn-primary" onclick="upApprove('${x.id}')"><i class="ti ti-check"></i>Approve</button>`:rej?`<button class="btn btn-ghost" onclick="upBackToDraft('${x.id}')">Back to draft</button>`:ready?`<button class="btn btn-primary" onclick="upMarkUploaded('${x.id}')"><i class="ti ti-check"></i>Mark uploaded</button>`:`<button class="btn btn-ghost" onclick="upBackToQueue('${x.id}')">Put back in queue</button>`}</footer></div>`,dl=>{
+    <footer>${yt?`<a class="btn btn-ghost" href="${esc(yt)}" target="_blank" rel="noopener noreferrer" style="margin-right:auto"><i class="ti ti-brand-youtube"></i>Watch on YouTube</a>`:''}<button class="btn btn-ghost" onclick="upEditVideo('${x.id}')"><i class="ti ti-pencil"></i>Edit</button>${draft?(upCanApprove()?`<button class="btn btn-ghost" onclick="upReject('${x.id}')"><i class="ti ti-x"></i>Not approve</button><button class="btn btn-primary" onclick="upApprove('${x.id}')"><i class="ti ti-check"></i>Approve</button>`:`<span class="up-waiting"><i class="ti ti-clock"></i>Waiting for the owner's approval</span>`):rej?`<button class="btn btn-ghost" onclick="upBackToDraft('${x.id}')">Back to draft</button>`:ready?`<button class="btn btn-primary" onclick="upMarkUploaded('${x.id}')"><i class="ti ti-check"></i>Mark uploaded</button>`:`<button class="btn btn-ghost" onclick="upBackToQueue('${x.id}')">Put back in queue</button>`}</footer></div>`,dl=>{
     dl.classList.add('wide');dl.addEventListener('click',e=>{if(e.target===dl)dl.close()});upInitComments(dl,x.id);
   });
 }

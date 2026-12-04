@@ -108,7 +108,7 @@ async function startApp(u){
   $('#auth').style.display='none';$('#app').style.display='block';
   const name=profile?.name||u.email.split('@')[0];$('#me-name').textContent=name;$('#me-av').textContent=name[0].toUpperCase();$('#me-role').textContent=profile?.role||'';
   document.querySelectorAll('.brand-sub').forEach(el=>el.textContent=isOwner()?'Finance workspace':'Team workspace');
-  buildNav();if(isOwner())setTimeout(()=>window.bcBadge&&bcBadge(),800);
+  buildNav();if(isOwner()){setTimeout(()=>{window.bcBadge&&bcBadge();apBadge()},800);setInterval(()=>{if(!document.hidden)apBadge()},120000)}
   if(isOwner()){try{await loadData()}catch(e){$('#view').innerHTML=errorBox(e.message)}}
   route();
 }
@@ -152,7 +152,7 @@ async function route(){
   const v=$('#view');
   try{
     if(pg==='channel'&&arg)return renderChannel(arg);
-    ({home:renderHome,dashboard:renderDashboard,hisab:renderHisab,transactions:renderTransactions,channels:renderChannels,partners:renderPartners,subscriptions:renderSubs,reports:renderReports,uploads:renderUploads,voice:renderVoice,library:renderLibrary,comments:renderBlogComments,notes:renderNotes,settings:renderSettings})[key]();
+    ({home:renderHome,dashboard:()=>{renderDashboard();apInbox()},hisab:renderHisab,transactions:renderTransactions,channels:renderChannels,partners:renderPartners,subscriptions:renderSubs,reports:renderReports,uploads:renderUploads,voice:renderVoice,library:renderLibrary,comments:renderBlogComments,notes:renderNotes,settings:renderSettings})[key]();
   }catch(e){console.error(e);v.innerHTML=errorBox(e.message)}
 }
 function errorBox(msg){return `<div class="glass card empty"><i class="ti ti-alert-circle"></i><b>Something didn’t load</b>${esc(msg)}<div style="margin-top:14px"><button class="btn btn-ghost" onclick="refresh()">Try again</button></div></div>`}
