@@ -74,3 +74,7 @@
 .cr-sec{font-size:13px;font-weight:800;color:var(--ink-2);margin:26px 0 12px}
 @media (max-width:900px){.cr-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cr-row{grid-template-columns:24px 92px minmax(0,1fr)}.cr-mx{grid-column:2/-1}.cr-th{width:92px}.cr-more{padding-left:0}}
 @media (max-width:520px){.cr-sheet{padding:4px 12px}.cr-row{grid-template-columns:22px minmax(0,1fr)}.cr-row .cr-th{display:none}.cr-mx{grid-column:1/-1}.cr-kpi b{font-size:28px}}
+
+/* card grid (shared fdCard from feed.js) */
+.cr-grid .cr-ob{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:8px;align-items:center;margin-top:8px}
+.cr-grid .cr-ob b{font-size:17px}

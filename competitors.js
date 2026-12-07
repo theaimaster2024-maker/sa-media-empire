@@ -61,21 +61,17 @@ function crInsight(id, extra = '') {
 }
 function crRows(list, kind) {
   if (!list.length) return '<div class="glass card empty">No videos match these filters.</div>';
+  const D2 = CR.data, chs = Object.fromEntries((D2.channels || []).map((c) => [c.id, c]));
   const val = (x) => kind === 'rising' ? (x.gain_7d || 0) : Math.log10(1 + (Number(x.outlier) || 0));
-  const max = Math.max(...list.map(val), 0.0001), D2 = CR.data;
-  const rows = list.slice(0, CR.shown).map((x, i) => {
+  const max = Math.max(...list.map(val), 0.0001);
+  const cards = list.slice(0, CR.shown).map((x, i) => {
+    const c = chs[x.channel_id] || {};
+    const v = { ...x, channel: c.title, channel_thumb: c.thumb, median: c.median_long, has_insight: !!D2.comments?.[x.id] };
     const w = Math.max(3, val(x) / max * 100).toFixed(1);
-    const img = /^https:\/\//.test(x.thumb || '') ? `<span class="cr-th"><img loading="lazy" alt="" src="${esc(x.thumb)}"><em>${esc(crDur(x.duration_s))}</em></span>` : `<span class="cr-th">${esc(crDur(x.duration_s))}</span>`;
-    const big = kind === 'rising' ? `<div class="cr-ob sun"><span><i style="width:${w}%"></i></span><b>+${crN(x.gain_7d)}</b></div>` : `<div class="cr-ob"><span><i style="width:${w}%"></i></span><b>${crX(x.outlier)}</b></div>`;
-    const sm = kind === 'rising' ? `<span>outlier <b>${crX(x.outlier)}</b></span>` : (x.gain_7d != null && D2.snapshot_days >= 2 ? `<span>7 days <b>+${crN(x.gain_7d)}</b></span>` : '');
-    const foot = `<div class="cr-foot"><a href="${crYt(x.id)}" target="_blank" rel="noopener">Watch on YouTube <i class="ti ti-external-link"></i></a> · ${crN(x.likes)} likes · ${crN(x.comments)} comments${D2.comments?.[x.id] ? ' · read from the top ' + (D2.comments[x.id].n || 0) + ' comments' : ''}</div>`;
-    return `<li class="cr-it${CR.open.has(x.id) ? ' open' : ''}" data-id="${esc(x.id)}"><button class="cr-row" aria-expanded="${CR.open.has(x.id)}">
-      <span class="cr-rk">${i + 1}</span>${img}
-      <span class="cr-t"><b>${esc(x.title)}</b><small>${D2.comments?.[x.id] ? '<span class="pill cr-ai">AI insight</span>' : ''}${esc(crCh(x.channel_id))} · ${crAgo(x.published_at)}</small></span>
-      <span class="cr-mx">${big}<span class="cr-mn"><span><b>${crN(x.views)}</b> views</span>${sm}</span></span>
-    </button><div class="cr-more">${crInsight(x.id, foot)}</div></li>`;
+    const bar = kind === 'rising' ? `<span class="cr-ob sun"><span><i style="width:${w}%"></i></span><b>+${crN(x.gain_7d)}</b></span>` : `<span class="cr-ob"><span><i style="width:${w}%"></i></span><b>${crX(x.outlier)}</b></span>`;
+    return fdCard(v, { rank: i + 1, extra: kind === 'rising' ? bar : '' });
   }).join('');
-  return `<div class="glass cr-sheet"><ol class="cr-list">${rows}</ol>${list.length > CR.shown ? `<div class="cr-pager"><button class="btn btn-ghost" id="cr-more">Show more (${list.length - CR.shown})</button></div>` : ''}</div>`;
+  return `<div class="fd-grid cr-grid">${cards}</div>${list.length > CR.shown ? `<div class="cr-pager"><button class="btn btn-ghost" id="cr-more">Show more (${list.length - CR.shown})</button></div>` : '<div style="height:30px"></div>'}`;
 }
 function crChannels() {
   const d = CR.data, ch = (d.channels || []).filter((c) => !CR.chan || c.id === CR.chan);
@@ -114,7 +110,7 @@ function crBody() {
   if (tab === 'hits') {
     const cut = Date.now() - CR.period * 864e5;
     html = crRows((crFilt((d.recent || []).filter((x) => new Date(x.published_at) > cut))), 'hits');
-    note.textContent = `Long videos uploaded in the last ${CR.period} days, ranked by outlier score: a video's views ÷ its channel's typical (median) views.`;
+    note.textContent = `Long videos uploaded in the last ${CR.period} days, ranked by outlier score: a video's views ÷ its channel's typical (median) views. Click a video to watch it with full analytics.`;
   } else if (tab === 'rising') {
     html = crRows(crFilt(d.rising || []), 'rising');
     if ((d.snapshot_days || 0) < 2) { note.classList.add('cr-warn'); note.textContent = 'This needs day-by-day view history, which started on 7 Dec. It fills in from the next day; the full 7-day picture arrives a week later.'; }
@@ -135,8 +131,6 @@ function crBind() {
   $('#cr-chan').onchange = (e) => { CR.chan = e.target.value; CR.shown = 40; crSave(); crBody(); };
   $('#cr-q').oninput = (e) => { CR.q = e.target.value; CR.shown = 40; crBody(); };
   $('#cr-body').onclick = async (e) => {
-    const row = e.target.closest('.cr-row');
-    if (row) { const li = row.parentElement, id = li.dataset.id; CR.open.has(id) ? CR.open.delete(id) : CR.open.add(id); li.classList.toggle('open'); row.setAttribute('aria-expanded', li.classList.contains('open')); return; }
     if (e.target.closest('#cr-more')) { CR.shown += 40; crBody(); return; }
     const rm = e.target.closest('[data-rm]');
     if (rm) {

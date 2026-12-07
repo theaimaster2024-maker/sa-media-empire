@@ -1,0 +1,179 @@
+'use strict';
+/* Video Feed (owner + managers): a YouTube-like feed for topic research. One tab per niche (ca_niches);
+   a tab only ever shows long videos from that niche's tracked channels, so scrolling never drifts off-topic.
+   Data: rpc ca_niche_list, ca_feed (paged), ca_video (watch page). Videos play in an embedded player.
+   fdCard() is shared with Competitor Radar. See docs/video-feed.md. */
+const FD = { niches: null, niche: null, sort: 'for_you', q: '', chan: '', items: [], done: false, loading: false, seq: 0, obs: null };
+try { const s = JSON.parse(localStorage.getItem('fd_state') || '{}'); FD.niche = s.niche || null; FD.sort = s.sort || 'for_you'; } catch {}
+const fdSave = () => { try { localStorage.setItem('fd_state', JSON.stringify({ niche: FD.niche, sort: FD.sort })); } catch {} };
+const FD_SORTS = [['for_you', 'For you'], ['latest', 'Latest'], ['popular', 'Most viewed'], ['outliers', 'Outliers'], ['rising', 'Rising this week']];
+
+const fdN = (v) => { if (v == null) return '—'; v = Number(v); return v >= 1e9 ? (v / 1e9).toFixed(1) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(v >= 1e4 ? 0 : 1) + 'K' : String(Math.round(v)); };
+const fdAgo = (iso) => { if (!iso) return ''; const d = (Date.now() - new Date(iso)) / 864e5; if (d < 1) return 'today'; if (d < 2) return '1 day ago'; if (d < 7) return Math.floor(d) + ' days ago'; if (d < 30) { const w = Math.floor(d / 7); return w + (w === 1 ? ' week' : ' weeks') + ' ago'; } if (d < 365) { const m = Math.floor(d / 30); return m + (m === 1 ? ' month' : ' months') + ' ago'; } const y = Math.floor(d / 365); return y + (y === 1 ? ' year' : ' years') + ' ago'; };
+const fdDur = (s) => s == null ? '' : s >= 3600 ? Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+const fdX = (o) => o == null ? '' : (Number(o) >= 100 ? Math.round(o).toLocaleString('en-US') : Number(o).toFixed(1)) + 'x';
+const fdImg = (u) => /^https:\/\//.test(u || '') ? String(u).replace('/mqdefault.jpg', '/hqdefault.jpg') : '';
+/* vidIQ-style numbers. VPH uses the last 24 h when a daily snapshot exists, else the lifetime average. */
+function fdStats(v) {
+  const hours = Math.max(1, (Date.now() - new Date(v.published_at)) / 36e5), views = Number(v.views) || 0;
+  const recent = v.gain_1d != null && Number(v.gain_1d) >= 0;
+  return { hours, recent, vph: recent ? Number(v.gain_1d) / 24 : views / hours, avgVph: views / hours, perDay: views / (hours / 24), perMonth: views / (hours / 24) * 30,
+    eng: views ? ((Number(v.likes) || 0) + (Number(v.comments) || 0)) / views * 100 : null, like: views ? (Number(v.likes) || 0) / views * 100 : null, cpk: views ? (Number(v.comments) || 0) / views * 1000 : null };
+}
+const fdVph = (n) => n >= 100 ? fdN(n) : n >= 10 ? n.toFixed(0) : n.toFixed(1);
+const fdAvatar = (v) => /^https:\/\//.test(v.channel_thumb || '') ? `<img class="fd-av" loading="lazy" alt="" src="${esc(v.channel_thumb)}">` : `<span class="fd-av">${esc((v.channel || '?')[0])}</span>`;
+
+/* One YouTube-style card. opts.rank: rank badge; opts.extra: HTML under the meta line (metric bars etc.). */
+function fdCard(v, opts = {}) {
+  const img = fdImg(v.thumb);
+  const out = Number(v.outlier) >= 2 ? `<span class="fd-out${Number(v.outlier) >= 10 ? ' hot' : ''}">${fdX(v.outlier)}</span>` : '';
+  return `<a class="fd-card" href="#/feed/watch=${encodeURIComponent(v.id)}">
+    <span class="fd-thumb">${img ? `<img loading="lazy" alt="" src="${esc(img)}">` : ''}${opts.rank ? `<span class="fd-rank">#${opts.rank}</span>` : ''}${out}<span class="fd-dur">${esc(fdDur(v.duration_s))}</span></span>
+    <span class="fd-info">${fdAvatar(v)}<span class="fd-txt"><b class="fd-title">${esc(v.title)}</b><span class="fd-ch">${esc(v.channel || '')}</span>
+      <span class="fd-meta">${fdN(v.views)} views · ${fdAgo(v.published_at)}${v.has_insight ? ' · <i class="ti ti-sparkles"></i>' : ''}</span>
+      <span class="fd-kpis"><span title="Views per hour${fdStats(v).recent ? ', last 24 hours' : ', lifetime average'}"><i class="ti ti-bolt"></i>${fdVph(fdStats(v).vph)} VPH</span>${v.outlier != null ? `<span class="${Number(v.outlier) >= 2 ? 'up' : ''}" title="Views ÷ channel's typical views"><i class="ti ti-trending-up"></i>${fdX(v.outlier)}</span>` : ''}${v.gain_7d != null && Number(v.gain_7d) > 0 ? `<span title="New views in the last 7 days">+${fdN(v.gain_7d)} 7d</span>` : ''}</span>${opts.extra || ''}</span></span></a>`;
+}
+
+async function fdNiches(force) {
+  if (FD.niches && !force) return FD.niches;
+  const { data, error } = await sb.rpc('ca_niche_list');
+  if (error) throw new Error(/Team only/.test(error.message) ? 'Only the owner and managers can open the Video Feed.' : error.message);
+  FD.niches = data || [];
+  if (!FD.niche || !FD.niches.some((n) => n.id === FD.niche)) FD.niche = FD.niches[0]?.id || null;
+  return FD.niches;
+}
+
+async function renderFeed() {
+  const v = $('#view');
+  const arg = (location.hash.replace(/^#\/?/, '').split('/')[1]) || '';
+  if (arg.startsWith('watch=')) return fdWatch(decodeURIComponent(arg.slice(6)));
+  try { await fdNiches(); } catch (e) { v.innerHTML = errorBox(e.message); return; }
+  if (arg && FD.niches.some((n) => n.id === arg) && arg !== FD.niche) { FD.niche = arg; FD.items = []; FD.done = false; }
+  fdSave();
+  const n = FD.niches.find((x) => x.id === FD.niche);
+  v.innerHTML = head('Video Feed', 'Topic research, YouTube style — each tab only shows long videos from its niche.',
+    `<button class="btn btn-ghost" id="fd-addch"><i class="ti ti-plus"></i>Add channels</button><button class="btn btn-primary" id="fd-addtab"><i class="ti ti-layout-grid-add"></i>New tab</button>`) +
+    `<div class="glass fd-tabs" role="tablist">${FD.niches.map((x) => `<a role="tab" href="#/feed/${esc(x.id)}" class="${x.id === FD.niche ? 'on' : ''}">${esc(x.name)}<small>${fdN(x.videos)}</small></a>`).join('')}</div>
+    <div class="fd-bar">
+      <div class="fd-chips">${FD_SORTS.map(([k, l]) => `<button data-s="${k}" class="${FD.sort === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <select class="inp fd-sel" id="fd-chan" aria-label="Channel"><option value="">All channels${n ? ` (${n.channels})` : ''}</option></select>
+      <label class="fd-search"><i class="ti ti-search"></i><input id="fd-q" type="search" placeholder="Search this tab" value="${esc(FD.q)}" aria-label="Search this tab"></label>
+    </div>
+    <div class="fd-grid" id="fd-grid"></div>
+    <div class="fd-more" id="fd-more"><div class="spin"></div></div>`;
+  fdBindFeed();
+  if (FD.niche) sb.from('ca_channels').select('id,title').eq('niche_id', FD.niche).eq('active', true).order('subscribers', { ascending: false }).then(({ data }) => {
+    const sel = $('#fd-chan'); if (!sel || !data) return;
+    sel.insertAdjacentHTML('beforeend', data.map((c) => `<option value="${esc(c.id)}" ${FD.chan === c.id ? 'selected' : ''}>${esc(c.title || c.id)}</option>`).join(''));
+  });
+  if (!FD.niche || !n?.channels) { $('#fd-grid').innerHTML = `<div class="glass card empty fd-empty"><i class="ti ti-video-off"></i><b>No channels in this tab yet</b>Add a few competitor channels and their long videos fill this feed after the next refresh.</div>`; $('#fd-more').innerHTML = ''; return; }
+  if (FD.items.length) { $('#fd-grid').innerHTML = FD.items.map((x) => fdCard(x)).join(''); if (FD.done) $('#fd-more').innerHTML = '<p class="hint">You\'ve reached the end of this tab.</p>'; }
+  fdObserve();
+}
+function fdReset() { FD.items = []; FD.done = false; FD.seq++; const g = $('#fd-grid'); if (g) g.innerHTML = ''; const m = $('#fd-more'); if (m) m.innerHTML = '<div class="spin"></div>'; fdObserve(); }
+function fdObserve() {
+  FD.obs?.disconnect();
+  const m = $('#fd-more'); if (!m) return;
+  FD.obs = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) fdLoad(); }, { rootMargin: '900px' });
+  FD.obs.observe(m);
+}
+async function fdLoad() {
+  if (FD.loading || FD.done || !FD.niche) return;
+  FD.loading = true; const seq = FD.seq;
+  const { data, error } = await sb.rpc('ca_feed', { p_niche: FD.niche, p_sort: FD.sort, p_q: FD.q || null, p_channel: FD.chan || null, p_offset: FD.items.length, p_limit: 24 });
+  FD.loading = false;
+  if (seq !== FD.seq || !$('#fd-grid')) return;
+  if (error) { $('#fd-more').innerHTML = `<p class="hint">Could not load: ${esc(error.message)}</p>`; FD.done = true; return; }
+  const list = data || [];
+  FD.items.push(...list);
+  $('#fd-grid').insertAdjacentHTML('beforeend', list.map((x) => fdCard(x)).join(''));
+  if (list.length < 24) { FD.done = true; $('#fd-more').innerHTML = FD.items.length ? '<p class="hint">You\'ve reached the end of this tab.</p>' : '<p class="hint">No videos match.</p>'; }
+  else { const m = $('#fd-more'); if (m && m.getBoundingClientRect().top < innerHeight + 900) fdLoad(); }
+}
+function fdBindFeed() {
+  document.querySelectorAll('.fd-chips button').forEach((b) => b.onclick = () => { FD.sort = b.dataset.s; fdSave(); document.querySelectorAll('.fd-chips button').forEach((y) => y.classList.toggle('on', y === b)); fdReset(); });
+  $('#fd-chan').onchange = (e) => { FD.chan = e.target.value; fdReset(); };
+  let t; $('#fd-q').oninput = (e) => { clearTimeout(t); t = setTimeout(() => { FD.q = e.target.value.trim(); fdReset(); }, 350); };
+  $('#fd-addtab').onclick = () => dialog(`<form><h2>New feed tab</h2><p class="dlg-sub">A tab is one niche, for example "Male 3D Workout". Then add its competitor channels; the tab only ever shows their long videos.</p>
+    <label class="fld"><span>Tab name</span><input class="inp" name="name" maxlength="60" placeholder="Male 3D Workout" required></label>
+    <p class="err" role="alert"></p><footer><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" type="submit">Create tab</button></footer></form>`, (d) => {
+    d.querySelector('form').onsubmit = async (e) => {
+      e.preventDefault(); const name = e.target.name.value.trim();
+      const { error } = await sb.rpc('ca_team_action', { body: { action: 'add_niche', name } });
+      if (error) { d.querySelector('.err').textContent = error.message; return; }
+      d.close(); await fdNiches(true); const made = FD.niches.find((x) => x.name === name) || FD.niches[FD.niches.length - 1];
+      toast('Tab created — now add its channels'); FD.items = []; FD.done = false; location.hash = '#/feed/' + made.id;
+    };
+  });
+  $('#fd-addch').onclick = () => {
+    const n = FD.niches.find((x) => x.id === FD.niche);
+    dialog(`<form><h2>Add channels to “${esc(n?.name || '')}”</h2><p class="dlg-sub">One per line: a channel link, an @handle or a UC… id. Long videos only; they appear after the refresh (a few minutes).</p>
+      <label class="fld"><span>Channels</span><textarea class="inp" name="list" rows="6" placeholder="https://www.youtube.com/@channelname&#10;@anotherchannel" required></textarea></label>
+      <p class="err" role="alert"></p><footer><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" type="submit">Add channels</button></footer></form>`, (d) => {
+      d.querySelector('form').onsubmit = async (e) => {
+        e.preventDefault(); const btn = e.target.querySelector('[type=submit]'); btn.disabled = true;
+        const list = e.target.list.value.split(/\n|,/).map((s) => s.trim()).filter(Boolean);
+        const r1 = await sb.rpc('ca_team_action', { body: { action: 'add', channels: list, niche_id: FD.niche } });
+        if (r1.error) { d.querySelector('.err').textContent = r1.error.message; btn.disabled = false; return; }
+        setTimeout(() => sb.rpc('ca_team_action', { body: { action: 'sync', limit: 3 } }), 4000);
+        d.close(); toast('Added — videos arrive in a few minutes'); FD.niches = null;
+      };
+    });
+  };
+}
+
+function fdAnalytics(x) {
+  const st = fdStats(x), pct = (n) => n == null ? '—' : n.toFixed(n >= 10 ? 0 : 1) + '%';
+  const tile = (label, val, sub, cls = '') => `<div class="fd-kpi ${cls}"><span>${label}</span><b>${val}</b><small>${sub}</small></div>`;
+  const days = Math.floor(st.hours / 24);
+  const tiles = [
+    tile('Views per hour', fdVph(st.vph), st.recent ? 'last 24 hours' : 'lifetime average (daily data started 7 Dec)', st.vph >= 100 ? 'teal' : ''),
+    tile('Outlier score', x.outlier != null ? fdX(x.outlier) : '—', `vs this channel's typical ${fdN(x.median)} views`, Number(x.outlier) >= 2 ? 'teal' : ''),
+    tile('Total views', fdN(x.views), `${fdN(x.likes)} likes · ${fdN(x.comments)} comments`),
+    tile('Views per day', fdN(st.perDay), 'average since upload'),
+    tile('Views per month', fdN(st.perMonth), 'average since upload'),
+    tile('New views, 7 days', x.gain_7d != null ? '+' + fdN(x.gain_7d) : '—', x.gain_7d != null ? 'from daily snapshots' : 'needs a week of history'),
+    tile('Engagement', pct(st.eng), `like rate ${pct(st.like)} · ${st.cpk == null ? '—' : st.cpk.toFixed(1)} comments / 1K views`),
+    tile('Rank in channel', x.channel_rank ? '#' + x.channel_rank : '—', `of ${fdN(x.channel_videos)} long videos by views`),
+    tile('Age · length', days < 1 ? 'Today' : days + (days === 1 ? ' day' : ' days'), `${fdDur(x.duration_s)} long · ${new Date(x.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`)
+  ].join('');
+  const h = (x.history || []).map(([d, n]) => [d, Number(n)]);
+  let chart = '<p class="hint">Daily view history starts with the first snapshot (7 Dec); the graph fills in day by day.</p>';
+  if (h.length >= 2) {
+    const W = 600, H = 120, min = Math.min(...h.map((p) => p[1])), max = Math.max(...h.map((p) => p[1])), span = Math.max(1, max - min);
+    const pts = h.map((p, i) => [i / (h.length - 1) * W, H - 8 - (p[1] - min) / span * (H - 24)]);
+    const line = pts.map((p) => p.map((n) => n.toFixed(1)).join(',')).join(' ');
+    chart = `<svg class="fd-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Views by day"><polyline points="0,${H} ${line} ${W},${H}" fill="rgba(14,124,116,.12)" stroke="none"/><polyline points="${line}" fill="none" stroke="#0E7C74" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>
+      <div class="fd-chart-l"><span>${esc(h[0][0])} · ${fdN(h[0][1])}</span><span>${esc(h[h.length - 1][0])} · ${fdN(h[h.length - 1][1])}</span></div>`;
+  }
+  return `<section class="glass fd-an"><div class="fd-ins-h"><i class="ti ti-chart-bar"></i><b>Video analytics</b></div><div class="fd-kpis-g">${tiles}</div><h4 class="fd-an-h">Total views by day</h4>${chart}</section>`;
+}
+async function fdWatch(id) {
+  const v = $('#view');
+  v.innerHTML = '<div class="glass card empty"><div class="spin" style="margin:auto"></div></div>';
+  const { data: x, error } = await sb.rpc('ca_video', { p_id: id });
+  if (error || !x) { v.innerHTML = errorBox(error?.message || 'Video not found'); return; }
+  document.title = (x.title || 'Video') + ' · SA Media Empire';
+  const r = x.insight;
+  const li = (t, a) => a?.length ? `<div><h4>${t}</h4><ul>${a.map((y) => `<li>${esc(y)}</li>`).join('')}</ul></div>` : '';
+  const insight = r && !r.disabled ? `<section class="glass fd-ins"><div class="fd-ins-h"><i class="ti ti-sparkles"></i><b>What viewers say</b><span class="hint">AI summary of the top ${r.n || ''} comments</span></div>
+      <p class="fd-lead">${esc(r.summary)}</p><div class="fd-ins-g">${li('What viewers want', r.wants)}${li('Repeated questions', r.questions)}${li('Complaints', r.complaints)}${li('What they loved', r.praise)}${li('Ideas for us', r.ideas)}</div></section>`
+    : `<section class="glass fd-ins"><div class="fd-ins-h"><i class="ti ti-sparkles"></i><b>What viewers say</b></div><p class="hint">No AI comment summary for this video yet. New and hit videos are read every night.</p></section>`;
+  v.innerHTML = `<div class="fd-watch">
+    <div class="fd-main">
+      <a class="fd-back" href="#/feed/${esc(x.niche_id || FD.niche || '')}" onclick="if(history.length>1){history.back();return false}"><i class="ti ti-arrow-left"></i>Back</a>
+      <div class="fd-player"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(x.id)}?autoplay=1&rel=0&modestbranding=1" title="${esc(x.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>
+      <h1 class="fd-h1">${esc(x.title)}</h1>
+      <div class="fd-owner">${fdAvatar(x)}<div><b>${esc(x.channel)}</b><span class="hint">${fdN(x.subscribers)} subscribers</span></div>
+        <a class="btn btn-ghost btn-sm" href="https://www.youtube.com/watch?v=${encodeURIComponent(x.id)}" target="_blank" rel="noopener"><i class="ti ti-brand-youtube"></i>Open on YouTube</a></div>
+      ${fdAnalytics(x)}
+      ${insight}
+    </div>
+    <aside class="fd-side"><h3>Up next in this tab</h3><div id="fd-next"><div class="spin"></div></div></aside>
+  </div>`;
+  window.scrollTo(0, 0);
+  const { data: next } = await sb.rpc('ca_feed', { p_niche: x.niche_id, p_sort: 'for_you', p_offset: Math.floor(Math.random() * 40), p_limit: 20, p_exclude: x.id });
+  const box = $('#fd-next'); if (!box) return;
+  box.innerHTML = (next || []).map((y) => `<a class="fd-next" href="#/feed/watch=${encodeURIComponent(y.id)}"><span class="fd-thumb">${fdImg(y.thumb) ? `<img loading="lazy" alt="" src="${esc(fdImg(y.thumb))}">` : ''}<span class="fd-dur">${esc(fdDur(y.duration_s))}</span></span>
+    <span><b class="fd-title">${esc(y.title)}</b><span class="fd-ch">${esc(y.channel)}</span><span class="fd-meta">${fdN(y.views)} views · ${fdAgo(y.published_at)}${Number(y.outlier) >= 2 ? ` · <em>${fdX(y.outlier)}</em>` : ''}</span></span></a>`).join('') || '<p class="hint">Nothing else here yet.</p>';
+}
