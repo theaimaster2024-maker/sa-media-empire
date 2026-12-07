@@ -100,7 +100,7 @@ function collect(list: any[]) {
 
 // ------------------------------------------------------------------ topic filter
 const FIT_WORDS = /work ?out|exercis|fitness|fat|belly|tummy|abs\b|\bab\b|core|waist|hip|glute|butt|booty|thigh|leg|arm|chest|back|shoulder|posture|squat|plank|lunge|cardio|hiit|stretch|yoga|pilates|walk|burn|slim|ton(e|ing)|weight|lose|loss|body|muscle|gym|train|calisthenic|push.?up|pull.?up|dumbbell|kettlebell|routine|challenge|day \d|\d+ ?min|hourglass|menopause|kegel|pelvic|bed|chair|wall|standing|beginner|exercise|ejercicio|rutina|abdomen|cintura|gl[uú]teo|treino|übung|egzersiz|упражн|तरीका|व्यायाम/i;
-const NOT_WORDS = /\b(how to (make|create)|tutorial|capcut|blender|cinema ?4d|render(ing)?|modell?ing|ai video|prompt|make money|earn)\b/i;
+const NOT_WORDS = /\b(how to (make|create)|tutorial|capcut|blender|cinema ?4d|render(ing)?|modell?ing|ai video|prompt|make money|earn|reels|viral ai|with ai|using ai|ai tools?|kling|veo)\b/i;
 // Used only while Gemini is busy: the title itself says 3D/animated and matches the tab's audience.
 const looks3d = (rule: string | null, t: string) => /\b(3d|4d|animat\w*|cgi)\b/i.test(t) &&
   (rule === 'female_3d' ? !/\b(men|man|male|guys?)\b/i.test(t) : rule === 'male_3d' ? !/\b(women|woman|girls?|female|lad(y|ies))\b/i.test(t) : true);
