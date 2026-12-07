@@ -227,37 +227,47 @@ function fdWatchShell(x, body, extraBtn = '') {
 async function fdWatchLive(id, niche) {
   const v = $('#view');
   const seed = FD.live.get(id) || {};
+  const draw = (x, info, loading) => {
+    document.title = (x.title || 'Video') + ' · SA Media Empire';
+    const st = x.published_at ? fdStats(x) : null, pct = (n) => n == null ? '—' : n.toFixed(n >= 10 ? 0 : 1) + '%';
+    const tile = (label, val, sub, cls = '') => `<div class="fd-kpi ${cls}"><span>${label}</span><b>${val}</b><small>${sub}</small></div>`;
+    const days = st ? Math.floor(st.hours / 24) : null;
+    const tiles = [
+      tile('Views per hour', st ? fdVph(st.avgVph) : '—', 'lifetime average', st ? fdVphTier(st.avgVph) : ''),
+      tile('Total views', fdN(x.views), x.likes != null ? `${fdN(x.likes)} likes` : ''),
+      tile('Views per day', st ? fdN(st.perDay) : '—', 'average since upload'),
+      tile('Views per month', st ? fdN(st.perMonth) : '—', 'average since upload'),
+      tile('Like rate', x.likes != null && x.views ? pct(x.likes / x.views * 100) : '—', 'likes ÷ views'),
+      tile('Age · length', days == null ? (info.date_text || '—') : days < 1 ? 'Today' : days + (days === 1 ? ' day' : ' days'), `${fdDur(x.duration_s) || '—'} long${info.date_text ? ' · ' + esc(info.date_text) : ''}`)
+    ].join('');
+    const track = x.channel_id && !x.tracked ? `<button class="btn btn-primary btn-sm" id="fd-track"><i class="ti ti-radar-2"></i>Track this channel</button>` : '';
+    const body = `<section class="glass fd-an"><div class="fd-ins-h"><i class="ti ti-chart-bar"></i><b>Video analytics</b><span class="hint">${loading ? 'Loading live numbers…' : 'Live from YouTube — outlier score, daily history and AI comment summary start once the channel is tracked.'}</span></div><div class="fd-kpis-g">${tiles}</div></section>
+      ${info.description ? `<section class="glass fd-ins"><div class="fd-ins-h"><i class="ti ti-align-left"></i><b>Description</b></div><p class="fd-desc">${esc(info.description)}</p></section>` : ''}`;
+    const main = v.querySelector('.fd-main');
+    if (main && loading === false) { // keep the playing iframe; swap only the text parts
+      const tmp = document.createElement('div'); tmp.innerHTML = fdWatchShell(x, body, track);
+      for (const sel of ['.fd-h1', '.fd-owner']) main.querySelector(sel).replaceWith(tmp.querySelector(sel));
+      main.querySelectorAll('.fd-an, .fd-ins').forEach((n) => n.remove());
+      main.insertAdjacentHTML('beforeend', body);
+    } else v.innerHTML = fdWatchShell(x, body, track);
+    const tb = $('#fd-track');
+    if (tb) tb.onclick = async () => {
+      tb.disabled = true;
+      const { error } = await sb.rpc('ca_team_action', { body: { action: 'add', channels: [x.channel_id], niche_id: niche } });
+      if (error) { toast(error.message); tb.disabled = false; return; }
+      setTimeout(() => sb.rpc('ca_team_action', { body: { action: 'sync', limit: 2 } }), 3000);
+      tb.innerHTML = '<i class="ti ti-check"></i>Tracking'; toast('Channel added — its videos arrive in a few minutes'); FD.niches = null;
+    };
+  };
+  if (seed.id) { draw({ ...seed, niche_id: niche }, {}, true); window.scrollTo(0, 0); }
   let d = null;
   try { d = await fdLive({ action: 'related', niche, video_id: id }); } catch (e) { if (!seed.id) { v.innerHTML = errorBox(e.message); return; } }
+  if (!location.hash.includes(encodeURIComponent(id)) && !location.hash.includes(id)) return; // user moved on
   const info = d?.video || {};
   const x = { ...seed, ...Object.fromEntries(Object.entries(info).filter(([, val]) => val != null && val !== '')), id, niche_id: niche, tracked: seed.tracked ?? false };
   if (!x.published_at && info.date_text) { const t = Date.parse(info.date_text); if (!isNaN(t)) x.published_at = new Date(t).toISOString(); }
-  if (!x.channel_thumb && seed.channel_thumb) x.channel_thumb = seed.channel_thumb;
-  document.title = (x.title || 'Video') + ' · SA Media Empire';
-  const st = x.published_at ? fdStats(x) : null, pct = (n) => n == null ? '—' : n.toFixed(n >= 10 ? 0 : 1) + '%';
-  const tile = (label, val, sub, cls = '') => `<div class="fd-kpi ${cls}"><span>${label}</span><b>${val}</b><small>${sub}</small></div>`;
-  const days = st ? Math.floor(st.hours / 24) : null;
-  const tiles = [
-    tile('Views per hour', st ? fdVph(st.avgVph) : '—', 'lifetime average', st ? fdVphTier(st.avgVph) : ''),
-    tile('Total views', fdN(x.views), x.likes != null ? `${fdN(x.likes)} likes` : ''),
-    tile('Views per day', st ? fdN(st.perDay) : '—', 'average since upload'),
-    tile('Views per month', st ? fdN(st.perMonth) : '—', 'average since upload'),
-    tile('Like rate', x.likes != null && x.views ? pct(x.likes / x.views * 100) : '—', 'likes ÷ views'),
-    tile('Age · length', days == null ? (info.date_text || '—') : days < 1 ? 'Today' : days + (days === 1 ? ' day' : ' days'), `${fdDur(x.duration_s) || '—'} long${info.date_text ? ' · ' + esc(info.date_text) : ''}`)
-  ].join('');
-  const track = x.channel_id && !x.tracked ? `<button class="btn btn-primary btn-sm" id="fd-track"><i class="ti ti-radar-2"></i>Track this channel</button>` : '';
-  const body = `<section class="glass fd-an"><div class="fd-ins-h"><i class="ti ti-chart-bar"></i><b>Video analytics</b><span class="hint">Live from YouTube — outlier score, daily history and AI comment summary start once the channel is tracked.</span></div><div class="fd-kpis-g">${tiles}</div></section>
-    ${info.description ? `<section class="glass fd-ins"><div class="fd-ins-h"><i class="ti ti-align-left"></i><b>Description</b></div><p class="fd-desc">${esc(info.description)}</p></section>` : ''}`;
-  v.innerHTML = fdWatchShell(x, body, track);
-  window.scrollTo(0, 0);
-  const tb = $('#fd-track');
-  if (tb) tb.onclick = async () => {
-    tb.disabled = true;
-    const { error } = await sb.rpc('ca_team_action', { body: { action: 'add', channels: [x.channel_id], niche_id: niche } });
-    if (error) { toast(error.message); tb.disabled = false; return; }
-    setTimeout(() => sb.rpc('ca_team_action', { body: { action: 'sync', limit: 2 } }), 3000);
-    tb.innerHTML = '<i class="ti ti-check"></i>Tracking'; toast('Channel added — its videos arrive in a few minutes'); FD.niches = null;
-  };
+  draw(x, info, seed.id ? false : undefined);
+  if (!seed.id) window.scrollTo(0, 0);
   fdUpNext(id, niche, d);
 }
 /* Up next: related videos from all of YouTube (on-topic only), endless; falls back to this tab's tracked videos. */
