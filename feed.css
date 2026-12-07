@@ -24,8 +24,9 @@
 .fd-card:hover .fd-thumb{border-radius:8px}
 .fd-dur{position:absolute;right:8px;bottom:8px;padding:2px 6px;border-radius:6px;background:rgba(10,20,20,.82);color:#fff;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
 .fd-dur:empty{display:none}
-.fd-out{position:absolute;left:8px;top:8px;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.94);color:#D92D20;font-size:12px;font-weight:800;box-shadow:0 4px 12px -6px rgba(0,0,0,.4)}
-.fd-out.hot{background:#D92D20;color:#fff}
+.fd-out{position:absolute;left:8px;top:8px;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.94);color:var(--ink);font-size:12px;font-weight:800;box-shadow:0 4px 12px -6px rgba(0,0,0,.4)}
+.fd-out.red{background:#D92D20;color:#fff}
+.fd-out.blue{background:#2F5BD8;color:#fff}
 .fd-rank{position:absolute;left:8px;bottom:8px;padding:2px 8px;border-radius:999px;background:var(--sun);color:#fff;font-size:12px;font-weight:800}
 .fd-info{display:flex;gap:12px;padding-top:12px}
 .fd-av{flex:none;width:36px;height:36px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:var(--teal-soft);color:var(--teal-deep);font-weight:800}
@@ -34,10 +35,12 @@
 .fd-ch,.fd-meta{font-size:13px;color:var(--ink-2);font-weight:600}
 .fd-meta{color:var(--ink-3)}
 .fd-meta i{color:var(--teal)}
-.fd-meta em{font-style:normal;color:#D92D20;font-weight:800}
+.fd-meta em{font-style:normal;color:var(--ink-2);font-weight:800}
+.fd-meta em.red{color:#D92D20}.fd-meta em.blue{color:#2F5BD8}
 .fd-kpis{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .fd-kpis span{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:999px;background:rgba(21,48,46,.06);font-size:11.5px;font-weight:700;color:var(--ink-2)}
 .fd-kpis span.red{background:#FDE4E1;color:#D92D20}
+.fd-kpis span.blue{background:#E3EBFF;color:#2F5BD8}
 .fd-kpis i{font-size:13px}
 .fd-an{padding:18px 20px;margin-bottom:14px}
 .fd-kpis-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:10px}
@@ -46,6 +49,7 @@
 .fd-kpi b{display:block;font:500 26px/1.15 var(--serif);letter-spacing:-.5px;margin:2px 0}
 .fd-kpi.teal b{color:var(--teal)}
 .fd-kpi.red b{color:#D92D20}
+.fd-kpi.blue b{color:#2F5BD8}
 .fd-kpi small{font-size:11.5px;color:var(--ink-3);font-weight:600}
 .fd-an-h{margin:16px 0 8px;font-size:12px;font-weight:800;color:var(--teal)}
 .fd-chart{display:block;width:100%;height:120px}

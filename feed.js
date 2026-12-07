@@ -20,18 +20,21 @@ function fdStats(v) {
   return { hours, recent, vph: recent ? Number(v.gain_1d) / 24 : views / hours, avgVph: views / hours, perDay: views / (hours / 24), perMonth: views / (hours / 24) * 30,
     eng: views ? ((Number(v.likes) || 0) + (Number(v.comments) || 0)) / views * 100 : null, like: views ? (Number(v.likes) || 0) / views * 100 : null, cpk: views ? (Number(v.comments) || 0) / views * 1000 : null };
 }
+/* vidIQ-style colour tiers: red = strong, blue = good, plain = normal. */
+const fdOutTier = (o) => o == null ? '' : Number(o) >= 10 ? 'red' : Number(o) >= 3 ? 'blue' : '';
+const fdVphTier = (n) => n >= 100 ? 'red' : n >= 20 ? 'blue' : '';
 const fdVph = (n) => n >= 100 ? fdN(n) : n >= 10 ? n.toFixed(0) : n.toFixed(1);
 const fdAvatar = (v) => /^https:\/\//.test(v.channel_thumb || '') ? `<img class="fd-av" loading="lazy" alt="" src="${esc(v.channel_thumb)}">` : `<span class="fd-av">${esc((v.channel || '?')[0])}</span>`;
 
 /* One YouTube-style card. opts.rank: rank badge; opts.extra: HTML under the meta line (metric bars etc.). */
 function fdCard(v, opts = {}) {
   const img = fdImg(v.thumb);
-  const out = Number(v.outlier) >= 2 ? `<span class="fd-out${Number(v.outlier) >= 10 ? ' hot' : ''}">${fdX(v.outlier)}</span>` : '';
+  const out = Number(v.outlier) >= 2 ? `<span class="fd-out ${fdOutTier(v.outlier)}">${fdX(v.outlier)}</span>` : '';
   return `<a class="fd-card" href="#/feed/watch=${encodeURIComponent(v.id)}">
     <span class="fd-thumb">${img ? `<img loading="lazy" alt="" src="${esc(img)}">` : ''}${opts.rank ? `<span class="fd-rank">#${opts.rank}</span>` : ''}${out}<span class="fd-dur">${esc(fdDur(v.duration_s))}</span></span>
     <span class="fd-info">${fdAvatar(v)}<span class="fd-txt"><b class="fd-title">${esc(v.title)}</b><span class="fd-ch">${esc(v.channel || '')}</span>
       <span class="fd-meta">${fdN(v.views)} views · ${fdAgo(v.published_at)}${v.has_insight ? ' · <i class="ti ti-sparkles"></i>' : ''}</span>
-      <span class="fd-kpis"><span class="red" title="Views per hour${fdStats(v).recent ? ', last 24 hours' : ', lifetime average'}"><i class="ti ti-bolt"></i>${fdVph(fdStats(v).vph)} VPH</span>${v.outlier != null ? `<span class="red" title="Views ÷ channel's typical views"><i class="ti ti-trending-up"></i>${fdX(v.outlier)}</span>` : ''}${v.gain_7d != null && Number(v.gain_7d) > 0 ? `<span title="New views in the last 7 days">+${fdN(v.gain_7d)} 7d</span>` : ''}</span>${opts.extra || ''}</span></span></a>`;
+      <span class="fd-kpis"><span class="${fdVphTier(fdStats(v).vph)}" title="Views per hour${fdStats(v).recent ? ', last 24 hours' : ', lifetime average'}"><i class="ti ti-bolt"></i>${fdVph(fdStats(v).vph)} VPH</span>${v.outlier != null ? `<span class="${fdOutTier(v.outlier)}" title="Views ÷ channel's typical views"><i class="ti ti-trending-up"></i>${fdX(v.outlier)}</span>` : ''}${v.gain_7d != null && Number(v.gain_7d) > 0 ? `<span title="New views in the last 7 days">+${fdN(v.gain_7d)} 7d</span>` : ''}</span>${opts.extra || ''}</span></span></a>`;
 }
 
 async function fdNiches(force) {
@@ -127,8 +130,8 @@ function fdAnalytics(x) {
   const tile = (label, val, sub, cls = '') => `<div class="fd-kpi ${cls}"><span>${label}</span><b>${val}</b><small>${sub}</small></div>`;
   const days = Math.floor(st.hours / 24);
   const tiles = [
-    tile('Views per hour', fdVph(st.vph), st.recent ? 'last 24 hours' : 'lifetime average (daily data started 7 Dec)', 'red'),
-    tile('Outlier score', x.outlier != null ? fdX(x.outlier) : '—', `vs this channel's typical ${fdN(x.median)} views`, 'red'),
+    tile('Views per hour', fdVph(st.vph), st.recent ? 'last 24 hours' : 'lifetime average (daily data started 7 Dec)', fdVphTier(st.vph)),
+    tile('Outlier score', x.outlier != null ? fdX(x.outlier) : '—', `vs this channel's typical ${fdN(x.median)} views`, fdOutTier(x.outlier)),
     tile('Total views', fdN(x.views), `${fdN(x.likes)} likes · ${fdN(x.comments)} comments`),
     tile('Views per day', fdN(st.perDay), 'average since upload'),
     tile('Views per month', fdN(st.perMonth), 'average since upload'),
@@ -175,5 +178,5 @@ async function fdWatch(id) {
   const { data: next } = await sb.rpc('ca_feed', { p_niche: x.niche_id, p_sort: 'for_you', p_offset: Math.floor(Math.random() * 40), p_limit: 20, p_exclude: x.id });
   const box = $('#fd-next'); if (!box) return;
   box.innerHTML = (next || []).map((y) => `<a class="fd-next" href="#/feed/watch=${encodeURIComponent(y.id)}"><span class="fd-thumb">${fdImg(y.thumb) ? `<img loading="lazy" alt="" src="${esc(fdImg(y.thumb))}">` : ''}<span class="fd-dur">${esc(fdDur(y.duration_s))}</span></span>
-    <span><b class="fd-title">${esc(y.title)}</b><span class="fd-ch">${esc(y.channel)}</span><span class="fd-meta">${fdN(y.views)} views · ${fdAgo(y.published_at)}${Number(y.outlier) >= 2 ? ` · <em>${fdX(y.outlier)}</em>` : ''}</span></span></a>`).join('') || '<p class="hint">Nothing else here yet.</p>';
+    <span><b class="fd-title">${esc(y.title)}</b><span class="fd-ch">${esc(y.channel)}</span><span class="fd-meta">${fdN(y.views)} views · ${fdAgo(y.published_at)}${Number(y.outlier) >= 2 ? ` · <em class="${fdOutTier(y.outlier)}">${fdX(y.outlier)}</em>` : ''}</span></span></a>`).join('') || '<p class="hint">Nothing else here yet.</p>';
 }
