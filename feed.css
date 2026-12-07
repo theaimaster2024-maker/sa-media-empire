@@ -88,3 +88,16 @@
 @media (max-width:1100px){.fd-watch{grid-template-columns:1fr}.fd-side h3{margin-top:8px}}
 @media (max-width:700px){.fd-bar{position:static;background:none}}
 @media (max-width:520px){.fd-grid{gap:22px}.fd-next{grid-template-columns:140px minmax(0,1fr)}.fd-owner .btn{margin-left:0}}
+/* channel links, discovery, channel page */
+.fd-chl{cursor:pointer}
+.fd-ch .fd-chl:hover,.fd-owner b .fd-chl:hover{color:var(--teal);text-decoration:underline}
+.fd-new{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.02em;color:#0E7C74;background:rgba(14,124,116,.12);vertical-align:1px}
+.fd-disc{display:flex;gap:8px;align-items:flex-start;margin:-4px 0 14px;font-size:12.5px;color:var(--ink-2,#5b6472)}
+.fd-disc i{color:var(--teal);font-size:16px;margin-top:1px}
+.fd-chhead{display:grid;grid-template-columns:auto 1fr;gap:18px 22px;align-items:center;padding:22px;margin:10px 0 16px;border-radius:22px}
+.fd-chav{width:96px;height:96px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:rgba(14,124,116,.14);color:var(--teal);font:700 36px/1 Fraunces,serif}
+.fd-chmeta h1{font:600 26px/1.2 Fraunces,serif;margin:0 0 4px}
+.fd-chmeta .hint{margin:0 0 10px}
+.fd-chstats{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.fd-chstats .fd-kpi b{font-size:20px}
+@media (max-width:640px){.fd-chhead{grid-template-columns:1fr;text-align:left}.fd-chav{width:72px;height:72px}}

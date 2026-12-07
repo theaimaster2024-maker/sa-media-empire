@@ -6,7 +6,7 @@
 const FD = { niches: null, niche: null, sort: 'for_you', q: '', chan: '', items: [], done: false, loading: false, seq: 0, obs: null };
 try { const s = JSON.parse(localStorage.getItem('fd_state') || '{}'); FD.niche = s.niche || null; FD.sort = s.sort || 'for_you'; } catch {}
 const fdSave = () => { try { localStorage.setItem('fd_state', JSON.stringify({ niche: FD.niche, sort: FD.sort })); } catch {} };
-const FD_SORTS = [['for_you', 'For you'], ['latest', 'Latest'], ['popular', 'Most viewed'], ['outliers', 'Outliers'], ['rising', 'Rising this week']];
+const FD_SORTS = [['for_you', 'For you'], ['latest', 'Latest'], ['popular', 'Most viewed'], ['outliers', 'Outliers'], ['rising', 'Rising this week'], ['new_finds', 'New finds']];
 
 const fdN = (v) => { if (v == null) return '—'; v = Number(v); return v >= 1e9 ? (v / 1e9).toFixed(1) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(v >= 1e4 ? 0 : 1) + 'K' : String(Math.round(v)); };
 const fdAgo = (iso) => { if (!iso) return ''; const d = (Date.now() - new Date(iso)) / 864e5; if (d < 1) return 'today'; if (d < 2) return '1 day ago'; if (d < 7) return Math.floor(d) + ' days ago'; if (d < 30) { const w = Math.floor(d / 7); return w + (w === 1 ? ' week' : ' weeks') + ' ago'; } if (d < 365) { const m = Math.floor(d / 30); return m + (m === 1 ? ' month' : ' months') + ' ago'; } const y = Math.floor(d / 365); return y + (y === 1 ? ' year' : ' years') + ' ago'; };
@@ -25,6 +25,15 @@ const fdOutTier = (o) => o == null ? '' : Number(o) >= 10 ? 'red' : Number(o) >=
 const fdVphTier = (n) => n >= 100 ? 'red' : n >= 20 ? 'blue' : '';
 const fdVph = (n) => n >= 100 ? fdN(n) : n >= 10 ? n.toFixed(0) : n.toFixed(1);
 const fdAvatar = (v) => /^https:\/\//.test(v.channel_thumb || '') ? `<img class="fd-av" loading="lazy" alt="" src="${esc(v.channel_thumb)}">` : `<span class="fd-av">${esc((v.channel || '?')[0])}</span>`;
+/* Channel links sit inside the card's <a>, so they are spans; one document handler opens the channel page. */
+const fdChLink = (v, inner, cls = '') => v.channel_id ? `<span class="fd-chl ${cls}" role="link" tabindex="0" data-ch="${esc(v.channel_id)}" title="Open channel">${inner}</span>` : inner;
+const fdNew = (v) => v.discovered ? '<span class="fd-new" title="Found automatically by AI discovery">New find</span>' : '';
+if (!window.fdChBound) {
+  window.fdChBound = true;
+  const go = (e) => { const el = e.target.closest?.('[data-ch]'); if (!el) return; e.preventDefault(); e.stopPropagation(); location.hash = '#/feed/channel=' + encodeURIComponent(el.dataset.ch); };
+  document.addEventListener('click', go, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(e); }, true);
+}
 
 /* One YouTube-style card. opts.rank: rank badge; opts.extra: HTML under the meta line (metric bars etc.). */
 function fdCard(v, opts = {}) {
@@ -32,7 +41,7 @@ function fdCard(v, opts = {}) {
   const out = Number(v.outlier) >= 2 ? `<span class="fd-out ${fdOutTier(v.outlier)}">${fdX(v.outlier)}</span>` : '';
   return `<a class="fd-card" href="#/feed/watch=${encodeURIComponent(v.id)}">
     <span class="fd-thumb">${img ? `<img loading="lazy" alt="" src="${esc(img)}">` : ''}${opts.rank ? `<span class="fd-rank">#${opts.rank}</span>` : ''}${out}<span class="fd-dur">${esc(fdDur(v.duration_s))}</span></span>
-    <span class="fd-info">${fdAvatar(v)}<span class="fd-txt"><b class="fd-title">${esc(v.title)}</b><span class="fd-ch">${esc(v.channel || '')}</span>
+    <span class="fd-info">${fdChLink(v, fdAvatar(v))}<span class="fd-txt"><b class="fd-title">${esc(v.title)}</b><span class="fd-ch">${fdChLink(v, esc(v.channel || ''))}${fdNew(v)}</span>
       <span class="fd-meta">${fdN(v.views)} views · ${fdAgo(v.published_at)}${v.has_insight ? ' · <i class="ti ti-sparkles"></i>' : ''}</span>
       <span class="fd-kpis"><span class="${fdVphTier(fdStats(v).vph)}" title="Views per hour${fdStats(v).recent ? ', last 24 hours' : ', lifetime average'}"><i class="ti ti-bolt"></i>${fdVph(fdStats(v).vph)} VPH</span>${v.outlier != null ? `<span class="${fdOutTier(v.outlier)}" title="Views ÷ channel's typical views"><i class="ti ti-trending-up"></i>${fdX(v.outlier)}</span>` : ''}${v.gain_7d != null && Number(v.gain_7d) > 0 ? `<span title="New views in the last 7 days">+${fdN(v.gain_7d)} 7d</span>` : ''}</span>${opts.extra || ''}</span></span></a>`;
 }
@@ -50,6 +59,7 @@ async function renderFeed() {
   const v = $('#view');
   const arg = (location.hash.replace(/^#\/?/, '').split('/')[1]) || '';
   if (arg.startsWith('watch=')) return fdWatch(decodeURIComponent(arg.slice(6)));
+  if (arg.startsWith('channel=')) return fdChannel(decodeURIComponent(arg.slice(8)));
   try { await fdNiches(); } catch (e) { v.innerHTML = errorBox(e.message); return; }
   if (arg && FD.niches.some((n) => n.id === arg) && arg !== FD.niche) { FD.niche = arg; FD.items = []; FD.done = false; }
   fdSave();
@@ -62,6 +72,7 @@ async function renderFeed() {
       <select class="inp fd-sel" id="fd-chan" aria-label="Channel"><option value="">All channels${n ? ` (${n.channels})` : ''}</option></select>
       <label class="fd-search"><i class="ti ti-search"></i><input id="fd-q" type="search" placeholder="Search this tab" value="${esc(FD.q)}" aria-label="Search this tab"></label>
     </div>
+    ${n ? `<p class="fd-disc"><i class="ti ti-radar-2"></i><span><b>Auto-discovery is on.</b> Every day AI searches YouTube for new ${esc(n.name)} channels, checks their thumbnails and adds the ones that fit${n.discovered ? ` · <b>${n.discovered}</b> found so far` : ''}${n.pending ? ` · ${n.pending} waiting for a check` : ''}.</span></p>` : ''}
     <div class="fd-grid" id="fd-grid"></div>
     <div class="fd-more" id="fd-more"><div class="spin"></div></div>`;
   fdBindFeed();
@@ -167,7 +178,7 @@ async function fdWatch(id) {
       <a class="fd-back" href="#/feed/${esc(x.niche_id || FD.niche || '')}" onclick="if(history.length>1){history.back();return false}"><i class="ti ti-arrow-left"></i>Back</a>
       <div class="fd-player"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(x.id)}?autoplay=1&rel=0&modestbranding=1" title="${esc(x.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>
       <h1 class="fd-h1">${esc(x.title)}</h1>
-      <div class="fd-owner">${fdAvatar(x)}<div><b>${esc(x.channel)}</b><span class="hint">${fdN(x.subscribers)} subscribers</span></div>
+      <div class="fd-owner">${fdChLink(x, fdAvatar(x))}<div><b>${fdChLink(x, esc(x.channel))}</b><span class="hint">${fdN(x.subscribers)} subscribers</span></div>
         <a class="btn btn-ghost btn-sm" href="https://www.youtube.com/watch?v=${encodeURIComponent(x.id)}" target="_blank" rel="noopener"><i class="ti ti-brand-youtube"></i>Open on YouTube</a></div>
       ${fdAnalytics(x)}
       ${insight}
@@ -178,5 +189,55 @@ async function fdWatch(id) {
   const { data: next } = await sb.rpc('ca_feed', { p_niche: x.niche_id, p_sort: 'for_you', p_offset: Math.floor(Math.random() * 40), p_limit: 20, p_exclude: x.id });
   const box = $('#fd-next'); if (!box) return;
   box.innerHTML = (next || []).map((y) => `<a class="fd-next" href="#/feed/watch=${encodeURIComponent(y.id)}"><span class="fd-thumb">${fdImg(y.thumb) ? `<img loading="lazy" alt="" src="${esc(fdImg(y.thumb))}">` : ''}<span class="fd-dur">${esc(fdDur(y.duration_s))}</span></span>
-    <span><b class="fd-title">${esc(y.title)}</b><span class="fd-ch">${esc(y.channel)}</span><span class="fd-meta">${fdN(y.views)} views · ${fdAgo(y.published_at)}${Number(y.outlier) >= 2 ? ` · <em class="${fdOutTier(y.outlier)}">${fdX(y.outlier)}</em>` : ''}</span></span></a>`).join('') || '<p class="hint">Nothing else here yet.</p>';
+    <span><b class="fd-title">${esc(y.title)}</b><span class="fd-ch">${fdChLink(y, esc(y.channel))}</span><span class="fd-meta">${fdN(y.views)} views · ${fdAgo(y.published_at)}${Number(y.outlier) >= 2 ? ` · <em class="${fdOutTier(y.outlier)}">${fdX(y.outlier)}</em>` : ''}</span></span></a>`).join('') || '<p class="hint">Nothing else here yet.</p>';
+}
+
+/* Channel page: header stats + that channel's long videos (same cards, sort chips, infinite scroll). */
+const CH = { id: null, sort: 'latest', items: [], done: false, loading: false, seq: 0, obs: null, niche: null };
+const CH_SORTS = [['latest', 'Latest'], ['popular', 'Most viewed'], ['outliers', 'Outliers'], ['rising', 'Rising this week']];
+async function fdChannel(id) {
+  const v = $('#view');
+  v.innerHTML = '<div class="glass card empty"><div class="spin" style="margin:auto"></div></div>';
+  const { data: c, error } = await sb.rpc('ca_channel', { p_id: id });
+  if (error || !c) { v.innerHTML = errorBox(error?.message || 'Channel not found'); return; }
+  document.title = (c.title || 'Channel') + ' · SA Media Empire';
+  if (CH.id !== id) { CH.id = id; CH.items = []; CH.done = false; CH.sort = 'latest'; }
+  CH.niche = c.niche_id;
+  const av = /^https:\/\//.test(c.thumb || '') ? `<img class="fd-chav" alt="" src="${esc(c.thumb.replace(/=s\d+-/, '=s240-'))}">` : `<span class="fd-chav">${esc((c.title || '?')[0])}</span>`;
+  const stat = (label, val, cls = '') => `<div class="fd-kpi ${cls}"><span>${label}</span><b>${val}</b></div>`;
+  const handle = c.handle ? (c.handle.startsWith('@') ? c.handle : '@' + c.handle) : '';
+  v.innerHTML = `<a class="fd-back" href="#/feed/${esc(c.niche_id || '')}" onclick="if(history.length>1){history.back();return false}"><i class="ti ti-arrow-left"></i>Back</a>
+    <section class="glass fd-chhead">${av}
+      <div class="fd-chmeta"><h1>${esc(c.title || c.id)} ${c.discovered ? '<span class="fd-new">New find</span>' : ''}</h1>
+        <p class="hint">${esc(handle)}${handle ? ' · ' : ''}${fdN(c.subscribers)} subscribers · ${fdN(c.video_count)} videos${c.country ? ' · ' + esc(c.country) : ''} · ${esc(c.niche || '')}</p>
+        <div class="fd-chbtns"><a class="btn btn-ghost btn-sm" href="https://www.youtube.com/channel/${encodeURIComponent(c.id)}" target="_blank" rel="noopener"><i class="ti ti-brand-youtube"></i>Open on YouTube</a></div></div>
+      <div class="fd-kpis-g fd-chstats">${stat('Typical views', fdN(c.median))}${stat('Uploads, 30 days', fdN(c.uploads_30d))}${stat('New views, 7 days', c.views_7d != null ? '+' + fdN(c.views_7d) : '—')}${stat('Best outlier', c.best != null ? fdX(c.best) : '—', fdOutTier(c.best))}${stat('3x+ hits, 90 days', fdN(c.hits_90d), Number(c.hits_90d) >= 3 ? 'blue' : '')}${stat('Last upload', c.last_upload ? fdAgo(c.last_upload) : '—')}</div>
+    </section>
+    <div class="fd-bar"><div class="fd-chips" id="ch-chips">${CH_SORTS.map(([k, l]) => `<button data-s="${k}" class="${CH.sort === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <span class="hint">${fdN(c.long_videos)} long videos tracked${c.discovered ? ' (newest 100)' : ''}</span></div>
+    <div class="fd-grid" id="ch-grid"></div><div class="fd-more" id="ch-more"><div class="spin"></div></div>`;
+  window.scrollTo(0, 0);
+  document.querySelectorAll('#ch-chips button').forEach((b) => b.onclick = () => { CH.sort = b.dataset.s; document.querySelectorAll('#ch-chips button').forEach((y) => y.classList.toggle('on', y === b)); CH.items = []; CH.done = false; CH.seq++; $('#ch-grid').innerHTML = ''; $('#ch-more').innerHTML = '<div class="spin"></div>'; chObserve(); });
+  if (!c.long_videos) { $('#ch-more').innerHTML = '<p class="hint">Videos arrive after the next refresh (a few minutes).</p>'; return; }
+  if (CH.items.length) $('#ch-grid').innerHTML = CH.items.map((x) => fdCard(x)).join('');
+  chObserve();
+}
+function chObserve() {
+  CH.obs?.disconnect();
+  const m = $('#ch-more'); if (!m) return;
+  CH.obs = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) chLoad(); }, { rootMargin: '900px' });
+  CH.obs.observe(m);
+}
+async function chLoad() {
+  if (CH.loading || CH.done || !CH.id) return;
+  CH.loading = true; const seq = CH.seq;
+  const { data, error } = await sb.rpc('ca_feed', { p_niche: CH.niche, p_sort: CH.sort, p_channel: CH.id, p_offset: CH.items.length, p_limit: 24 });
+  CH.loading = false;
+  if (seq !== CH.seq || !$('#ch-grid')) return;
+  if (error) { $('#ch-more').innerHTML = `<p class="hint">Could not load: ${esc(error.message)}</p>`; CH.done = true; return; }
+  const list = data || [];
+  CH.items.push(...list);
+  $('#ch-grid').insertAdjacentHTML('beforeend', list.map((x) => fdCard(x)).join(''));
+  if (list.length < 24) { CH.done = true; $('#ch-more').innerHTML = CH.items.length ? '<p class="hint">That\'s every tracked long video from this channel.</p>' : '<p class="hint">No videos yet.</p>'; }
+  else { const m = $('#ch-more'); if (m && m.getBoundingClientRect().top < innerHeight + 900) chLoad(); }
 }
