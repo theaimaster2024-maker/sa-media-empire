@@ -3,7 +3,7 @@
    a tab only ever shows long videos from that niche's tracked channels, so scrolling never drifts off-topic.
    Data: rpc ca_niche_list, ca_feed (paged), ca_video (watch page). Videos play in an embedded player.
    fdCard() is shared with Competitor Radar. See docs/video-feed.md. */
-const FD = { niches: null, niche: null, sort: 'for_you', q: '', chan: '', items: [], done: false, loading: false, seq: 0, obs: null, cursor: null, ids: new Set(), live: new Map() };
+const FD = { empty: 0, niches: null, niche: null, sort: 'for_you', q: '', chan: '', items: [], done: false, loading: false, seq: 0, obs: null, cursor: null, ids: new Set(), live: new Map() };
 try { const s = JSON.parse(localStorage.getItem('fd_state') || '{}'); FD.niche = s.niche || null; FD.sort = s.sort || 'for_you'; } catch {}
 const fdSave = () => { try { localStorage.setItem('fd_state', JSON.stringify({ niche: FD.niche, sort: FD.sort })); } catch {} };
 const FD_SORTS = [['for_you', 'For you'], ['live', 'All YouTube'], ['latest', 'Latest'], ['popular', 'Most viewed'], ['outliers', 'Outliers'], ['rising', 'Rising this week'], ['new_finds', 'New finds']];
@@ -34,7 +34,7 @@ async function fdLive(body) {
   for (const v of data.items || []) FD.live.set(v.id, v);
   return data;
 }
-const fdNew = (v) => v.tracked === false ? '<span class="fd-new yt" title="From all of YouTube; AI checked this channel fits the tab">New channel</span>' : v.discovered ? '<span class="fd-new" title="Found automatically by AI discovery">New find</span>' : '';
+const fdNew = (v) => v.unchecked ? '<span class="fd-new yt" title="AI check was busy; shown because the title says 3D. It will be checked on the next visit.">New · unchecked</span>' : v.tracked === false ? '<span class="fd-new yt" title="From all of YouTube; AI checked this channel fits the tab">New channel</span>' : v.discovered ? '<span class="fd-new" title="Found automatically by AI discovery">New find</span>' : '';
 if (!window.fdChBound) {
   window.fdChBound = true;
   const go = (e) => { const el = e.target.closest?.('[data-ch]'); if (!el) return; e.preventDefault(); e.stopPropagation(); location.hash = '#/feed/channel=' + encodeURIComponent(el.dataset.ch); };
@@ -92,7 +92,7 @@ async function renderFeed() {
   if (FD.items.length) { $('#fd-grid').innerHTML = FD.items.map((x) => fdCard(x)).join(''); if (FD.done) $('#fd-more').innerHTML = '<p class="hint">You\'ve reached the end of this tab.</p>'; }
   fdObserve();
 }
-function fdReset() { FD.items = []; FD.done = false; FD.cursor = null; FD.ids = new Set(); FD.seq++; const g = $('#fd-grid'); if (g) g.innerHTML = ''; const m = $('#fd-more'); if (m) m.innerHTML = '<div class="spin"></div>'; fdObserve(); }
+function fdReset() { FD.empty = 0; FD.items = []; FD.done = false; FD.cursor = null; FD.ids = new Set(); FD.seq++; const g = $('#fd-grid'); if (g) g.innerHTML = ''; const m = $('#fd-more'); if (m) m.innerHTML = '<div class="spin"></div>'; fdObserve(); }
 function fdObserve() {
   FD.obs?.disconnect();
   const m = $('#fd-more'); if (!m) return;
@@ -130,7 +130,8 @@ async function fdLoadLive() {
   FD.items.push(...list);
   $('#fd-grid').insertAdjacentHTML('beforeend', list.map((x) => fdCard(x)).join(''));
   const m = $('#fd-more');
-  if (!list.length && !FD.items.length) { m.innerHTML = '<p class="hint">Nothing matched yet — try another search.</p>'; FD.done = true; return; }
+  FD.empty = list.length ? 0 : FD.empty + 1;
+  if (FD.empty >= 3) { m.innerHTML = `<p class="hint">${FD.items.length ? 'No more new videos found right now.' : 'Nothing found right now.'} The AI check may be busy (free Gemini limit) — <a href="#" onclick="FD.empty=0;FD.done=false;this.closest('p').outerHTML='<div class=&quot;spin&quot;></div>';fdLoad();return false">search again</a> in a minute.</p>`; FD.done = true; return; }
   m.innerHTML = '<div class="spin"></div><p class="hint">Finding more on YouTube…</p>';
   if (m.getBoundingClientRect().top < innerHeight + 900) fdLoad();
 }

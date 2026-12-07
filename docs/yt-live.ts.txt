@@ -101,9 +101,14 @@ function collect(list: any[]) {
 // ------------------------------------------------------------------ topic filter
 const FIT_WORDS = /work ?out|exercis|fitness|fat|belly|tummy|abs\b|\bab\b|core|waist|hip|glute|butt|booty|thigh|leg|arm|chest|back|shoulder|posture|squat|plank|lunge|cardio|hiit|stretch|yoga|pilates|walk|burn|slim|ton(e|ing)|weight|lose|loss|body|muscle|gym|train|calisthenic|push.?up|pull.?up|dumbbell|kettlebell|routine|challenge|day \d|\d+ ?min|hourglass|menopause|kegel|pelvic|bed|chair|wall|standing|beginner|exercise|ejercicio|rutina|abdomen|cintura|gl[uú]teo|treino|übung|egzersiz|упражн|तरीका|व्यायाम/i;
 const NOT_WORDS = /\b(how to (make|create)|tutorial|capcut|blender|cinema ?4d|render(ing)?|modell?ing|ai video|prompt|make money|earn)\b/i;
+// Used only while Gemini is busy: the title itself says 3D/animated and matches the tab's audience.
+const looks3d = (rule: string | null, t: string) => /\b(3d|4d|animat\w*|cgi)\b/i.test(t) &&
+  (rule === 'female_3d' ? !/\b(men|man|male|guys?)\b/i.test(t) : rule === 'male_3d' ? !/\b(women|woman|girls?|female|lad(y|ies))\b/i.test(t) : true);
 const fits = (rule: string | null, v: any) => !!v?.animated_3d && !!v?.workout && (rule === 'female_3d' ? !!v.female : rule === 'male_3d' ? !v.female : true);
 
+let geminiRestUntil = 0; // after a rate-limit, skip Gemini for a minute instead of waiting on it every page
 async function gemini(prompt: string, images: { url: string }[]) {
+  if (Date.now() < geminiRestUntil) throw new Error('Gemini resting after a rate limit');
   const { data: rows } = await db.from('hisab_secrets').select('gemini_keys');
   const keys = (rows || []).flatMap((r: any) => r.gemini_keys || []);
   const parts: any[] = [{ text: prompt }];
@@ -118,6 +123,7 @@ async function gemini(prompt: string, images: { url: string }[]) {
     const txt = (g.candidates?.[0]?.content?.parts || []).filter((p: any) => !p.thought).map((p: any) => p.text || '').join('');
     try { return JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); } catch { errors.push(m + ' bad json'); }
   }
+  geminiRestUntil = Date.now() + 60_000;
   throw new Error('Gemini failed: ' + errors.slice(0, 4).join(', '));
 }
 
@@ -152,18 +158,23 @@ async function topical(items: Item[], niche: any) {
   for (const d of disc || []) if (d.verdict && d.status !== 'pending' && d.verdict.animated_3d !== undefined) ok[d.channel_id] = fits(niche.rule, d.verdict);
   for (const t of tracked || []) ok[t.id] = t.niche_id === niche.id ? t.active !== false : false;
 
+  let busy = false;
   const unknown = ids.filter((c) => ok[c] === undefined).map((c) => list.find((v) => v.channel_id === c)!);
   const now = unknown.slice(0, 20), later = unknown.slice(20);
   if (now.length) {
     const t0 = Date.now();
-    const job = classify(now, niche).catch((e) => { console.error(e); return [] as any[]; });
-    const rows = await Promise.race([job, new Promise<null>((r) => setTimeout(() => r(null), 12000))]);
+    const job = classify(now, niche).catch((e) => { console.error(e); return null; });
+    const rows = await Promise.race([job, new Promise<'wait'>((r) => setTimeout(() => r('wait'), 12000))]);
     tick('gemini', t0);
-    if (rows) for (const r of rows) ok[r.channel_id] = fits(niche.rule, r);
-    else (globalThis as any).EdgeRuntime?.waitUntil?.(job);
+    if (Array.isArray(rows)) for (const r of rows) ok[r.channel_id] = fits(niche.rule, r);
+    else {
+      if (rows === 'wait') (globalThis as any).EdgeRuntime?.waitUntil?.(job);
+      busy = true;
+    }
   }
   if (later.length) (globalThis as any).EdgeRuntime?.waitUntil?.(classify(later.slice(0, 20), niche).catch(console.error));
-  return list.filter((v) => ok[v.channel_id!] === true).map((v) => ({ ...v, tracked: (tracked || []).some((t: any) => t.id === v.channel_id) }));
+  return list.filter((v) => ok[v.channel_id!] === true || (busy && ok[v.channel_id!] === undefined && looks3d(niche.rule, v.title)))
+    .map((v) => ({ ...v, tracked: (tracked || []).some((t: any) => t.id === v.channel_id), unchecked: ok[v.channel_id!] === undefined }));
 }
 
 // ------------------------------------------------------------------ actions
