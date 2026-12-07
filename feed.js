@@ -31,7 +31,7 @@ function fdCard(v, opts = {}) {
     <span class="fd-thumb">${img ? `<img loading="lazy" alt="" src="${esc(img)}">` : ''}${opts.rank ? `<span class="fd-rank">#${opts.rank}</span>` : ''}${out}<span class="fd-dur">${esc(fdDur(v.duration_s))}</span></span>
     <span class="fd-info">${fdAvatar(v)}<span class="fd-txt"><b class="fd-title">${esc(v.title)}</b><span class="fd-ch">${esc(v.channel || '')}</span>
       <span class="fd-meta">${fdN(v.views)} views · ${fdAgo(v.published_at)}${v.has_insight ? ' · <i class="ti ti-sparkles"></i>' : ''}</span>
-      <span class="fd-kpis"><span title="Views per hour${fdStats(v).recent ? ', last 24 hours' : ', lifetime average'}"><i class="ti ti-bolt"></i>${fdVph(fdStats(v).vph)} VPH</span>${v.outlier != null ? `<span class="${Number(v.outlier) >= 2 ? 'up' : ''}" title="Views ÷ channel's typical views"><i class="ti ti-trending-up"></i>${fdX(v.outlier)}</span>` : ''}${v.gain_7d != null && Number(v.gain_7d) > 0 ? `<span title="New views in the last 7 days">+${fdN(v.gain_7d)} 7d</span>` : ''}</span>${opts.extra || ''}</span></span></a>`;
+      <span class="fd-kpis"><span class="red" title="Views per hour${fdStats(v).recent ? ', last 24 hours' : ', lifetime average'}"><i class="ti ti-bolt"></i>${fdVph(fdStats(v).vph)} VPH</span>${v.outlier != null ? `<span class="red" title="Views ÷ channel's typical views"><i class="ti ti-trending-up"></i>${fdX(v.outlier)}</span>` : ''}${v.gain_7d != null && Number(v.gain_7d) > 0 ? `<span title="New views in the last 7 days">+${fdN(v.gain_7d)} 7d</span>` : ''}</span>${opts.extra || ''}</span></span></a>`;
 }
 
 async function fdNiches(force) {
@@ -127,8 +127,8 @@ function fdAnalytics(x) {
   const tile = (label, val, sub, cls = '') => `<div class="fd-kpi ${cls}"><span>${label}</span><b>${val}</b><small>${sub}</small></div>`;
   const days = Math.floor(st.hours / 24);
   const tiles = [
-    tile('Views per hour', fdVph(st.vph), st.recent ? 'last 24 hours' : 'lifetime average (daily data started 7 Dec)', st.vph >= 100 ? 'teal' : ''),
-    tile('Outlier score', x.outlier != null ? fdX(x.outlier) : '—', `vs this channel's typical ${fdN(x.median)} views`, Number(x.outlier) >= 2 ? 'teal' : ''),
+    tile('Views per hour', fdVph(st.vph), st.recent ? 'last 24 hours' : 'lifetime average (daily data started 7 Dec)', 'red'),
+    tile('Outlier score', x.outlier != null ? fdX(x.outlier) : '—', `vs this channel's typical ${fdN(x.median)} views`, 'red'),
     tile('Total views', fdN(x.views), `${fdN(x.likes)} likes · ${fdN(x.comments)} comments`),
     tile('Views per day', fdN(st.perDay), 'average since upload'),
     tile('Views per month', fdN(st.perMonth), 'average since upload'),
