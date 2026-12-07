@@ -13,5 +13,6 @@ Page: `#/competitors` (owner and managers). Files: `competitors.js`, `competitor
 - Monday 06:40: weekly AI topic report.
 
 ## Numbers
-- Outlier = video views ÷ the channel's median views (last 30 long videos, or last 50 Shorts).
+- Long videos only: Shorts are not tracked or shown.
+- Outlier = video views ÷ the channel's median views (last 30 long videos).
 - 7-day gain = today's views − the earliest snapshot within the last 7 days.
