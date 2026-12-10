@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Connect a channel – SA Media Empire</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:Manrope,system-ui,sans-serif;background:#f4f1ea;color:#1d2a2a}
+  .card{max-width:460px;margin:24px;padding:32px 30px;background:#fff;border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.08);text-align:center}
+  h1{font-family:Fraunces,serif;font-weight:500;font-size:26px;margin:14px 0 8px}
+  p{line-height:1.6;margin:8px 0}
+  .btn{display:inline-block;margin-top:16px;padding:12px 22px;border-radius:10px;background:#0E7C74;color:#fff;font-weight:700;text-decoration:none;border:0;font-size:15px;cursor:pointer}
+  .small{font-size:13px;color:#5b6b6b}
+  .ok{color:#0E7C74}.bad{color:#b4232a}
+</style>
+</head>
+<body>
+<div class="card">
+  <img src="logo.svg" alt="" width="44" height="44">
+  <h1 id="t">Connect a YouTube channel</h1>
+  <div id="msg"><p>One moment…</p></div>
+  <p class="small">SA YouTube Data Bot only reads analytics numbers. It cannot upload, delete or change anything. <a href="https://samediaempire.com/privacy.html">Privacy policy</a></p>
+</div>
+<script>
+const FN='https://uftyyfrnqbeoyteafhxj.supabase.co/functions/v1/studio-analytics';
+const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVmdHl5ZnJucWJlb3l0ZWFmaHhqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODExNTM5MDEsImV4cCI6MjA5NjcyOTkwMX0.y7WgJABO_QijcghWPKYPRiGlUZycXGuJMRQ5-XPv4d8';
+const q=new URLSearchParams(location.search);
+const msg=document.getElementById('msg'),t=document.getElementById('t');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function call(body){
+  const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||j.error)throw new Error(j.error||('Error '+r.status));
+  return j;
+}
+function show(html){msg.innerHTML=html}
+(async()=>{
+  try{
+    if(q.get('error')){t.textContent='Not connected';show('<p class="bad">Google says: '+esc(q.get('error'))+'</p><p>Open the connect link again to try once more.</p>');return}
+    if(q.get('code')){
+      show('<p>Saving the connection…</p>');
+      const j=await call({action:'callback',code:q.get('code'),state:q.get('state')});
+      history.replaceState(null,'',location.pathname);
+      t.textContent='Connected ✓';
+      show('<p class="ok"><b>'+esc(j.title)+'</b> is connected.</p>'+(j.firstSync==='ok'?'<p>Its Studio numbers are already in the dashboard. They refresh once a day.</p>':'<p class="small">First fetch: '+esc(j.firstSync)+'</p>')+'<p>You can close this page.</p>');
+      return;
+    }
+    if(q.get('connect')){
+      const j=await call({action:'start',k:q.get('connect')});
+      show('<p>On the next page, pick the YouTube channel and press <b>Allow</b>.</p><a class="btn" href="'+esc(j.url)+'">Continue with Google</a>');
+      return;
+    }
+    show('<p>Open this page with the connect link from the dashboard.</p>');
+  }catch(e){t.textContent='Something went wrong';show('<p class="bad">'+esc(e.message)+'</p>')}
+})();
+</script>
+</body>
+</html>

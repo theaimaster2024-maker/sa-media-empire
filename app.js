@@ -411,12 +411,14 @@ function renderChannel(id){
   <div class="stack">
    ${c.youtube_url?`<section class="glass card"><div class="card-h"><h2><i class="ti ti-brand-youtube" style="color:#e5484d"></i> YouTube</h2><span class="sub">${c.stats_error?esc(c.stats_error):'Updated '+agoText(c.stats_updated_at)}</span><a class="btn btn-ghost btn-sm" style="margin-left:auto" href="${esc(c.youtube_url)}" target="_blank" rel="noopener">Open channel</a><button class="btn btn-ghost btn-sm" id="yt-refresh" onclick="refreshChannelStats('${id}')"><i class="ti ti-refresh"></i>Refresh</button></div>
    <div class="row r-4">${kpi('ti-users','Subscribers',n(c.subscriber_count).toLocaleString('en-US'),c.subs_7d!=null?`${c.subs_7d>=0?'+':''}${n(c.subs_7d).toLocaleString('en-US')} in the last 7 days`:'Change shows after 7 days')}${kpi('ti-eye','Views, last 7 days',c.views_7d!=null?n(c.views_7d).toLocaleString('en-US'):'—',c.views_7d!=null?'From daily snapshots':'Shows after 7 days of snapshots')}${kpi('ti-chart-line','Total views',c.view_count!=null?n(c.view_count).toLocaleString('en-US'):'—','All time, public count')}${kpi('ti-video','Videos',c.video_count!=null?n(c.video_count).toLocaleString('en-US'):'—','Public videos')}</div></section>`:''}
+   ${isOwner()?'<div id="studio-box"></div>':''}
    <div class="row r-4">${kpi('ti-arrow-down-left','Earned, all time',taka(t.inc),'Received in bank')}${kpi('ti-arrow-up-right','Spent, all time',taka(t.out),'Paid from the business','rose')}${kpi('ti-scale','Net',`<span class="${t.net>=0?'pos':'neg'}">${taka(t.net,{sign:true})}</span>`,'Before whole-business costs')}${p?kpi('ti-users-group',`${esc(p.name)}’s share`,taka(Math.abs(p.due)),p.due>0.5?'Still to pay':p.due<-0.5?'Paid ahead':'Settled','sun'):kpi('ti-user','Partner','None','Owned fully by you')}</div>
    ${p?partnerCard(c,p):''}
    <div class="row r-2-1"><section class="glass card"><div class="card-h"><h2>Twelve months</h2><div class="legend"><span style="--c:var(--teal)">In</span><span style="--c:var(--rose)">Out</span></div></div>${barsChart(12,id)}</section>
    <section class="glass card"><div class="card-h"><h2>Where the money went</h2></div>${categoryMeters(cats)}</section></div>
    <section class="glass card"><div class="card-h"><h2>Entries</h2><span class="sub">${rows.length} total</span></div><div class="list">${rows.map(x=>entryRow(x)).join('')||'<div class="empty">No entries for this channel yet.</div>'}</div></section>
   </div>`;
+  if(window.loadStudio)loadStudio(c);
 }
 function categoryMeters(cats){const arr=Object.entries(cats).sort((a,b)=>b[1]-a[1]);const max=arr[0]?.[1]||1;const tot=arr.reduce((s,x)=>s+x[1],0);
   return arr.length?arr.map(([k,v])=>`<div class="meter-row"><b>${esc(k)}</b><span>${taka(v)} <small class="hint">${Math.round(v/tot*100)}%</small></span><div class="meter"><span style="width:${v/max*100}%"></span></div></div>`).join(''):'<div class="empty">No spending recorded.</div>'}
