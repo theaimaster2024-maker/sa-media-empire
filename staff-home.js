@@ -47,6 +47,7 @@ async function renderHome(){
       <div><p class="hm-date">${today}</p><h1>${hello}, ${first}</h1>
       <p class="hm-sub">Welcome to the SA Media Empire workspace. Your channels are below. Open one to add videos, review drafts, keep its files and mark uploads.</p></div>
     </section>
+    <div id="sys-home"></div>
     <div class="hm-stats">
       <div class="glass hm-stat"><i class="ti ti-file-check"></i><b>${tot('draft')}</b><span>Waiting for approval</span></div>
       <div class="glass hm-stat"><i class="ti ti-cloud-upload"></i><b>${tot('ready')}</b><span>Ready to upload</span></div>
@@ -72,6 +73,7 @@ async function renderHome(){
       <li><b>Approve</b><span>Approved videos move to To upload, in order.</span></li>
       <li><b>Upload</b><span>Publish it on YouTube, then press Mark uploaded.</span></li>
     </ol></section>`;
+  if(typeof sysHome==='function')sysHome();
 }
 function hmOpen(id,hasDraft){
   UP.tab=id;localStorage.setItem('sa-upload-tab',id);UP.view=hasDraft?'draft':'queue';
