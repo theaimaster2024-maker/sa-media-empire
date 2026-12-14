@@ -4,7 +4,7 @@
    Managers: their own week and the owner's notices on Home (#sys-home). They can add tasks for themselves
    and turn a notice into a task.
    Tables: sys_items, sys_done, sys_notices, sys_notice_reads (see supabase/sql/system-board.sql). */
-const SYS={week:null,items:[],done:[],notices:[],reads:[],people:[],channels:[],members:[],personId:null};
+const SYS={week:null,items:[],done:[],moves:[],notices:[],reads:[],people:[],channels:[],members:[],personId:null};
 const SYS_DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const SYS_UPLOAD_DAYS=[3,4,5,6]; // Wednesday to Saturday
 const SYS_OFF_DAY=0;             // Sunday
@@ -23,7 +23,12 @@ function sysTime(t){if(!t)return'';const [h,m]=t.split(':').map(Number);return `
 
 /* ── data ── */
 function sysWds(it){return it.weekdays?.length?it.weekdays:it.weekday!=null?[it.weekday]:[]}
-function sysOn(it,iso){return it.on_date?it.on_date===iso:sysWds(it).includes(sysDow(iso))&&(!it.starts_from||iso>=it.starts_from)&&(!it.ends_on||iso<=it.ends_on)}
+function sysBaseOn(it,iso){return it.on_date?it.on_date===iso:sysWds(it).includes(sysDow(iso))&&(!it.starts_from||iso>=it.starts_from)&&(!it.ends_on||iso<=it.ends_on)}
+/* One day's occurrence can be moved to another day (sys_moves) without changing the weekly pattern. */
+function sysMovedTo(it,iso){return SYS.moves.find(m=>m.item_id===it.id&&m.to_date===iso)}
+function sysOn(it,iso){return !!sysMovedTo(it,iso)||(sysBaseOn(it,iso)&&!SYS.moves.some(m=>m.item_id===it.id&&m.from_date===iso))}
+function sysCanMove(it){return isOwner()||(it.kind!=='meeting'&&it.people.length===1&&it.people[0]===user.id)}
+function sysNotify(text){try{if(window.Notification&&Notification.permission==='granted'&&document.hidden)new Notification('SA Media Empire',{body:text,icon:'apple-touch-icon.png'})}catch{}}
 function sysEvery(it){const w=[...sysWds(it)].sort((a,b)=>((a+6)%7)-((b+6)%7));
   if(w.length===1)return 'Every '+SYS_DAYS[w[0]];
   if(w.length===6&&!w.includes(SYS_OFF_DAY))return 'Every day, Monday to Saturday';
@@ -52,16 +57,17 @@ function sysNoticeActive(nt,uid,today){
 }
 function sysRead(noticeId,uid){return SYS.reads.find(r=>r.notice_id===noticeId&&r.user_id===uid)}
 async function sysLoad(mon){
-  const [it,dn,nt,rd,pp,ch]=await Promise.all([
+  const [it,dn,nt,rd,pp,ch,mv]=await Promise.all([
     sb.from('sys_items').select('*'),
     sb.from('sys_done').select('item_id,user_id,on_date').gte('on_date',mon).lte('on_date',sysAdd(mon,6)),
     sb.from('sys_notices').select('*').order('pinned',{ascending:false}).order('created_at',{ascending:false}).limit(60),
     sb.from('sys_notice_reads').select('notice_id,user_id,read_at,hidden,task_id'),
     sb.from('profiles').select('id,name,role,photo_url').in('role',['owner','manager']),
-    sb.from('upload_channels').select('id,name').order('position')
+    sb.from('upload_channels').select('id,name').order('position'),
+    sb.from('sys_moves').select('item_id,from_date,to_date,moved_by')
   ]);
   const bad=[it,dn,nt,rd].find(r=>r.error);if(bad)throw bad.error;
-  SYS.items=it.data||[];SYS.done=dn.data||[];SYS.notices=nt.data||[];SYS.reads=rd.data||[];
+  SYS.items=it.data||[];SYS.done=dn.data||[];SYS.moves=mv.data||[];SYS.notices=nt.data||[];SYS.reads=rd.data||[];
   SYS.people=(pp.data||[]).sort((a,b)=>(a.role==='owner'?0:1)-(b.role==='owner'?0:1)||String(a.name).localeCompare(String(b.name)));
   SYS.channels=ch.data||[];
 }
@@ -76,12 +82,12 @@ function sysChip(it,uid,iso,{tick=false}={}){
   const meeting=it.kind==='meeting',done=!meeting&&sysIsDone(it,uid,iso);
   const withWho=it.people.filter(x=>x!==uid).map(sysName).filter(Boolean);
   const extra=meeting&&withWho.length?'with '+withWho.join(', '):'',chn=sysChName(it.channel_id);
-  const late=!meeting&&!done&&iso<todayISO();
+  const late=!meeting&&!done&&iso<todayISO(),mv=sysMovedTo(it,iso);
   const self=it.created_by&&sysPerson(it.created_by)?.role==='manager'&&isOwner()?`added by ${sysName(it.created_by)}`:'';
   const mark=meeting?`<span class="sy-mark"><i class="ti ti-users"></i></span>`
     :tick?`<button class="sy-mark sy-tick" aria-pressed="${done}" aria-label="${done?'Mark as not done':'Mark as done'}: ${esc(it.title)}" onclick="sysToggle('${it.id}','${iso}',${done},this)"><i class="ti ${done?'ti-circle-check-filled':'ti-circle'}"></i></button>`
     :`<span class="sy-mark" title="${done?'Done':'Not done yet'}"><i class="ti ${done?'ti-circle-check-filled':it.kind==='upload'?'ti-cloud-upload':'ti-circle'}"></i></span>`;
-  return `<div class="sy-chip ${it.kind}${done?' done':''}${late?' late':''}">${mark}<button class="sy-chip-b" onclick="sysOpen('${it.id}','${iso}')">${chn?`<em>${esc(chn)}</em>`:''}${it.start_time?`<b>${sysTime(it.start_time)}</b>`:''}<span>${esc(it.title)}</span>${extra?`<small>${esc(extra)}</small>`:''}${self?`<small>${esc(self)}</small>`:''}${late?'<small class="sy-late">Not done</small>':''}</button></div>`;
+  return `<div class="sy-chip ${it.kind}${done?' done':''}${late?' late':''}">${mark}<button class="sy-chip-b" onclick="sysOpen('${it.id}','${iso}')">${chn?`<em>${esc(chn)}</em>`:''}${it.start_time?`<b>${sysTime(it.start_time)}</b>`:''}<span>${esc(it.title)}</span>${extra?`<small>${esc(extra)}</small>`:''}${self?`<small>${esc(self)}</small>`:''}${mv?`<small><i class="ti ti-arrows-exchange"></i> moved from ${sysFmt(mv.from_date,{weekday:'short',day:'numeric',month:'short'})}</small>`:''}${late?'<small class="sy-late">Not done</small>':''}</button></div>`;
 }
 async function sysToggle(id,iso,done,btn){
   if(btn)btn.disabled=true;
@@ -92,16 +98,74 @@ async function sysToggle(id,iso,done,btn){
 }
 /* Who may change an item: the owner on the board or a person page; a manager only for tasks they added themselves. */
 function sysCanEdit(it){return isOwner()?!!(document.getElementById('sys-board')||document.getElementById('sys-person')):it.created_by===user.id&&it.people.length===1&&it.people[0]===user.id}
-function sysOpen(id){
+function sysOpen(id,iso){
   const it=SYS.items.find(x=>x.id===id);if(!it)return;
-  if(sysCanEdit(it))return sysOpenItem(id);
+  if(sysCanEdit(it))return sysOpenItem(id,{},iso);
   const who=it.people.map(sysName).filter(Boolean).join(', ');
   const when=(it.on_date?sysFmt(it.on_date,{weekday:'long',day:'numeric',month:'long'}):sysEvery(it))+(it.start_time?', '+sysTime(it.start_time):'')+(it.duration_min?` (${it.duration_min} min)`:'');
   dialog(`<div class="dlg-body"><span class="pill${it.kind==='meeting'?'':it.kind==='upload'?' sun':' grey'}"><i class="ti ${SYS_KIND[it.kind].i}"></i>${SYS_KIND[it.kind].t}</span>
     <h2 style="margin-top:10px">${esc(it.title)}</h2><p class="dlg-sub">${esc(when)}${it.ends_on&&!it.on_date?`, until ${sysFmt(it.ends_on,{day:'numeric',month:'long'})}`:''}</p>
     <div class="sy-detail">${who?`<div><small>Who</small><b>${esc(who)}</b></div>`:''}${it.channel_id&&sysChName(it.channel_id)?`<div><small>Channel</small><b>${esc(sysChName(it.channel_id))}</b></div>`:''}</div>
     ${it.note?`<p class="sy-note">${esc(it.note)}</p>`:''}
-    <footer>${it.link&&/^https?:\/\//i.test(it.link)?`<a class="btn btn-primary" href="${esc(it.link)}" target="_blank" rel="noopener"><i class="ti ti-external-link"></i>Open link</a>`:''}<button class="btn btn-ghost" data-close>Close</button></footer></div>`);
+    ${sysMoveBlock(it,iso)}
+    <footer>${it.link&&/^https?:\/\//i.test(it.link)?`<a class="btn btn-primary" href="${esc(it.link)}" target="_blank" rel="noopener"><i class="ti ti-external-link"></i>Open link</a>`:''}<button class="btn btn-ghost" data-close>Close</button></footer></div>`,d=>sysMoveBind(d,it,iso));
+}
+
+/* ── move just one day ── */
+function sysMoveBlock(it,iso){
+  if(!iso||!sysCanMove(it)||!sysOn(it,iso))return '';
+  const mv=sysMovedTo(it,iso),day=sysFmt(iso,{weekday:'long',day:'numeric',month:'long'});
+  return `<div class="sy-move"><b><i class="ti ti-arrows-exchange"></i> Only ${day}</b>
+    <p>${mv?`This one was moved here from ${sysFmt(mv.from_date,{weekday:'long',day:'numeric',month:'long'})}.`:it.on_date?'Do it on another day instead.':'Do this one on another day. Every other week stays as it is.'}</p>
+    <div class="sy-move-row"><input class="inp" type="date" id="sy-mv-date" min="${todayISO()}" aria-label="New day"><button type="button" class="btn btn-ghost btn-sm" id="sy-mv"><i class="ti ti-calendar-share"></i>Move just this one</button>${mv?'<button type="button" class="btn btn-ghost btn-sm" id="sy-mv-back">Put it back</button>':''}</div>
+    <p class="err" id="sy-mv-err" role="alert"></p></div>`;
+}
+function sysMoveBind(d,it,iso){
+  const go=d.querySelector('#sy-mv');if(!go)return;
+  const err=d.querySelector('#sy-mv-err'),mv=sysMovedTo(it,iso),origin=mv?mv.from_date:iso;
+  const finish=msg=>{d.close();toast(msg);sysRedraw();sysBadge()};
+  go.onclick=async()=>{const to=d.querySelector('#sy-mv-date').value;err.textContent='';
+    if(!to){err.textContent='Pick the new day.';return}
+    if(to===iso){err.textContent='That is the same day.';return}
+    if(to<todayISO()){err.textContent='Pick today or a later day.';return}
+    if(to!==origin&&sysOn(it,to)){err.textContent='It already falls on that day.';return}
+    go.disabled=true;
+    const res=to===origin?await sb.from('sys_moves').delete().eq('item_id',it.id).eq('from_date',origin)
+      :await sb.from('sys_moves').upsert({item_id:it.id,from_date:origin,to_date:to,moved_by:user.id},{onConflict:'item_id,from_date'});
+    if(res.error){err.textContent=res.error.message;go.disabled=false;return}
+    finish(to===origin?'Back on its usual day':`Moved to ${sysFmt(to,{weekday:'long',day:'numeric',month:'long'})}`)};
+  const back=d.querySelector('#sy-mv-back');
+  if(back)back.onclick=async()=>{back.disabled=true;const {error}=await sb.from('sys_moves').delete().eq('item_id',it.id).eq('from_date',origin);
+    if(error){err.textContent=error.message;back.disabled=false;return}finish('Back on its usual day')};
+}
+
+/* ── the day's brief: shown once a day, the first time the app is opened ── */
+async function sysBrief(force){
+  if(!user||!profile||!['owner','manager'].includes(profile.role))return;
+  const today=todayISO(),key='sa-brief-'+user.id,me=user.id,w=sysDow(today);
+  if(!force&&(localStorage.getItem(key)===today||document.querySelector('dialog[open]')))return;
+  try{await sysLoad(sysMonday(today))}catch{return}
+  if(SYS.week&&SYS.week!==sysMonday(today))sysRedraw();
+  const list=sysDayItems(me,today),tasks=list.filter(it=>it.kind!=='meeting'),meets=list.filter(it=>it.kind==='meeting');
+  const lateDays=sysWeekDays(sysMonday(today)).filter(d=>d<today);
+  const late=lateDays.flatMap(d=>sysDayItems(me,d).filter(it=>it.kind!=='meeting'&&!sysIsDone(it,me,d)).map(it=>({it,d})));
+  const team=isOwner()?SYS.people.filter(p=>p.id!==me).map(p=>({p,td:sysProgress(p.id,[today]),left:sysLeft(p.id,today)})):[];
+  localStorage.setItem(key,today);
+  if(!force&&!list.length&&!late.length&&!team.some(t=>t.td.all||t.left.late))return;
+  const row=(it,d)=>`<div class="sb-row ${it.kind}"><span class="sy-mark"><i class="ti ${it.kind==='meeting'?'ti-users':it.kind==='upload'?'ti-cloud-upload':sysIsDone(it,me,d||today)?'ti-circle-check-filled':'ti-circle'}"></i></span>
+    <span>${it.start_time?`<b>${sysTime(it.start_time)}</b> `:''}${sysChName(it.channel_id)?`<em>${esc(sysChName(it.channel_id))}</em> `:''}${esc(it.title)}${d?` <small>${sysFmt(d,{weekday:'long'})}</small>`:''}</span></div>`;
+  const line=[tasks.length?`${tasks.length} task${tasks.length===1?'':'s'}`:'',meets.length?`${meets.length} meeting${meets.length===1?'':'s'}`:''].filter(Boolean).join(' and ');
+  const canAsk=window.Notification&&Notification.permission==='default';
+  dialog(`<div class="dlg-body sy-brief"><p class="hm-date">${sysFmt(today,{weekday:'long',day:'numeric',month:'long'})}</p>
+    <h2>Your day, ${esc((profile.name||'').split(' ')[0])}</h2>
+    <p class="dlg-sub">${w===SYS_OFF_DAY&&!list.length?'Day off today.':line?line+' today.':'Nothing on the board for today.'}${late.length?` ${late.length} task${late.length===1?' is':'s are'} not done from earlier this week.`:''}</p>
+    ${list.length?`<div class="sb-list">${list.map(it=>row(it)).join('')}</div>`:''}
+    ${late.length?`<h3>Not done from earlier</h3><div class="sb-list late">${late.map(x=>row(x.it,x.d)).join('')}</div>`:''}
+    ${team.length?`<h3>The team today</h3><div class="sb-list">${team.map(t=>`<a class="sb-row" href="#/system/${t.p.id}" data-close>${sysAv(t.p)}<span><b>${esc((t.p.name||'').split(' ')[0])}</b> ${t.td.all?`${t.td.done} of ${t.td.all} done today`:'nothing to tick today'}${t.left.late?` <small class="sy-late">${t.left.late} not done from earlier</small>`:''}</span></a>`).join('')}</div>`:''}
+    <footer>${canAsk?'<button class="btn btn-ghost" id="sb-notif" style="margin-right:auto"><i class="ti ti-bell"></i>Remind me on this computer</button>':''}<button class="btn btn-ghost" data-close>OK</button><a class="btn btn-primary" href="${isOwner()?'#/system/'+me:'#/home'}" data-close><i class="ti ti-calendar-week"></i>Open my day</a></footer></div>`,d=>{
+    const nb=d.querySelector('#sb-notif');
+    if(nb)nb.onclick=async()=>{const p=await Notification.requestPermission();nb.remove();toast(p==='granted'?'Reminders are on for this computer':'Reminders stay off. You can allow them in the browser later.')};
+  });
 }
 
 /* ── owner: the whole team's week ── */
@@ -208,7 +272,7 @@ async function renderPerson(id){
 }
 
 /* ── add or change an item. The owner can set everything; a manager adds tasks only for themselves. ── */
-function sysOpenItem(id,preset={}){
+function sysOpenItem(id,preset={},iso=null){
   const r=id?SYS.items.find(x=>x.id===id):null;if(id&&!r){toast('That item is no longer there');return}
   const own=!isOwner(),fromNotice=preset.fromNotice||null;
   const v=Object.assign({kind:'task',people:[user.id],on_date:todayISO(),weekday:null},preset,r||{});
@@ -216,7 +280,7 @@ function sysOpenItem(id,preset={}){
   const weekly=!v.on_date&&sysWds(v).length>0;
   const picked=weekly?sysWds(v):[sysDow(v.on_date||todayISO())];
   const wdOrder=[1,2,3,4,5,6,0],others=v.people.filter(x=>x!==user.id);
-  dialog(`<form><h2>${r?'Edit':own?(fromNotice?'Make it my task':'Add my own task'):'Add to the board'}</h2><p class="dlg-sub">${r?'Changes show for everyone it belongs to.':own?'It goes on your own week. The owner sees it too.':'A task, a meeting or an upload slot, for one day or for every week.'}</p>
+  dialog(`<form><h2>${r?'Edit':own?(fromNotice?'Make it my task':'Add my own task'):'Add to the board'}</h2><p class="dlg-sub">${r?'Changes show for everyone it belongs to.':own?'It goes on your own week. The owner sees it too.':'A task, a meeting or an upload slot, for one day or for every week.'}</p>${r?sysMoveBlock(r,iso):''}
     ${own?'':`<div class="fld"><span>Type</span><div class="seg" id="sy-kind">${Object.entries(SYS_KIND).map(([k,x])=>`<button type="button" data-k="${k}" class="${v.kind===k?'on':''}"><i class="ti ${x.i}"></i> ${x.t}</button>`).join('')}</div></div>`}
     <label class="fld"><span>Title</span><input class="inp" name="title" maxlength="200" required value="${esc(v.title||'')}" placeholder="e.g. Post on the Community tab"></label>
     ${own?'':`<div class="fld"><span>Who</span><div class="sy-people">${SYS.people.map(p=>`<label class="sy-check"><input type="checkbox" name="people" value="${p.id}" ${v.people.includes(p.id)?'checked':''}>${esc((p.name||'').split(' ')[0])}</label>`).join('')}</div></div>`}
@@ -235,7 +299,8 @@ function sysOpenItem(id,preset={}){
     ${!own&&!r?`<label class="sy-check" id="sy-f-tell" style="margin-bottom:12px"><input type="checkbox" name="tell" ${others.length?'checked':''}>Also tell them with a notice on their Home page</label>`:''}
     <p class="err" role="alert"></p>
     <footer>${r?'<button type="button" class="btn btn-ghost" style="margin-right:auto;color:var(--rose)" id="del">Delete</button>':''}<button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" type="submit">${r?'Save changes':own?'Add to my week':'Add to the board'}</button></footer></form>`,d=>{
-    const f=d.querySelector('form'),err=d.querySelector('.err');let kind=v.kind;
+    const f=d.querySelector('form'),err=d.querySelector('form>p.err');let kind=v.kind;
+    if(r)sysMoveBind(d,r,iso);
     const sync=()=>{const wk=f.rep.value==='weekly';d.querySelector('#sy-f-date').hidden=wk;d.querySelector('#sy-f-wd').hidden=!wk;d.querySelector('#sy-f-end').hidden=!wk};
     f.rep.onchange=sync;sync();
     d.querySelectorAll('.sy-quick button').forEach(b=>b.onclick=()=>{const set=b.dataset.days.split(',');f.querySelectorAll('[name=wd]').forEach(x=>x.checked=set.includes(x.value))});
@@ -369,19 +434,26 @@ function navBadge(){
 async function sysBadge(){
   if(!user||!profile)return;
   const today=todayISO(),mon=sysMonday(today),me=user.id,owner=isOwner();
-  const [it,dn,nt,rd]=await Promise.all([
-    sb.from('sys_items').select('id,kind,people,on_date,weekday,weekdays,starts_from,ends_on').contains('people',[me]),
+  const [it,dn,nt,rd,mv]=await Promise.all([
+    sb.from('sys_items').select('id,kind,title,start_time,people,on_date,weekday,weekdays,starts_from,ends_on').contains('people',[me]),
     sb.from('sys_done').select('item_id,on_date').eq('user_id',me).gte('on_date',mon).lte('on_date',today),
     owner?{data:[]}:sb.from('sys_notices').select('id,to_ids,item_ids,ends_on,created_at').order('created_at',{ascending:false}).limit(60),
-    owner?{data:[]}:sb.from('sys_notice_reads').select('notice_id').eq('user_id',me)
+    owner?{data:[]}:sb.from('sys_notice_reads').select('notice_id').eq('user_id',me),
+    sb.from('sys_moves').select('item_id,from_date,to_date,moved_by')
   ]);
   if(it.error||dn.error)return;
+  if(!mv.error)SYS.moves=mv.data||[];
   const items=it.data||[],done=new Set((dn.data||[]).map(d=>d.item_id+'|'+d.on_date));let left=0;
   sysWeekDays(mon).filter(d=>d<=today).forEach(d=>items.forEach(x=>{if(x.kind!=='meeting'&&sysOn(x,d)&&!done.has(x.id+'|'+d))left++}));
   const read=new Set((rd.data||[]).map(r=>r.notice_id));
   const live=x=>!(x.ends_on&&x.ends_on<today)&&(!x.item_ids?.length||x.item_ids.some(id=>{const i=items.find(y=>y.id===id);return i&&sysRunning(i,today)}));
   const unread=(nt.data||[]).filter(x=>(!x.to_ids.length||x.to_ids.includes(me))&&!read.has(x.id)&&live(x));
   NAVB.tasks=left;NAVB.notices=unread.length;navBadge();
+  /* A meeting that starts within ten minutes: say so once. */
+  const [hh,mi]=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Dhaka',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()).split(':').map(Number);
+  items.filter(x=>x.kind==='meeting'&&x.start_time&&sysOn(x,today)).forEach(x=>{const [h,m]=x.start_time.split(':').map(Number),diff=h*60+m-(hh*60+mi),k=`sa-meet-${x.id}-${today}`;
+    if(diff>=0&&diff<=10&&!localStorage.getItem(k)){localStorage.setItem(k,'1');const msg=diff?`Meeting in ${diff} minute${diff===1?'':'s'}: ${x.title}`:`Meeting now: ${x.title}`;toast(msg);sysNotify(msg)}});
+  sysBrief();
   if(!owner&&unread.length){const newest=new Date(unread[0].created_at).getTime(),seen=Number(localStorage.getItem('sa-sys-notice-seen')||0);
-    if(newest>seen){localStorage.setItem('sa-sys-notice-seen',String(newest));toast(unread.length===1?'You have a new notice on Home':`You have ${unread.length} new notices on Home`)}}
+    if(newest>seen){localStorage.setItem('sa-sys-notice-seen',String(newest));const msg=unread.length===1?'You have a new notice on Home':`You have ${unread.length} new notices on Home`;toast(msg);sysNotify(msg)}}
 }

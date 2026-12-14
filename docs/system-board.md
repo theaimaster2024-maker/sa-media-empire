@@ -24,3 +24,16 @@ A repeating item has `weekdays` (array, 0 = Sunday), `starts_from` and optional 
 
 ## Code
 `system.js` (board, person page, dialogs, Home block, the menu badge), styles at the end of `app.css` (`.sy-*`, `.sp-*`).
+
+## Daily brief, reminders and moving one day (15 Dec 2026)
+
+- **Daily brief.** The first time someone opens the app each day, a dialog lists their day: meetings with times, tasks with
+  the channel, and tasks not done from earlier in the week. The owner also sees one line per manager. It shows once a day
+  per browser (`localStorage` key `sa-brief-<user id>`), and not on a day with nothing on it.
+- **Reminders.** A toast appears about ten minutes before a meeting (checked every two minutes while the app is open).
+  "Remind me on this computer" in the brief asks for the browser's notification permission; with it, meeting reminders,
+  new notices and new chat messages also show as a desktop notification when the tab is in the background. The app has to
+  be open in a tab: there is no push when it is closed.
+- **Move just one day.** Open a task from a day and use "Only <day>: Move just this one". That day's occurrence shows on the
+  new day with a "moved from" label; the weekly pattern is untouched. "Put it back" undoes it. The owner can move anything.
+  A manager can move a task or upload that is theirs alone, not a meeting and not shared work. Stored in `sys_moves`.

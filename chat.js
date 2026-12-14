@@ -276,7 +276,7 @@ function ctAdd(m,announce){
     ctDrawMsgs({keepScroll:!nearEnd&&m.sender_id!==user.id});ctMarkRead();
   }
   if(ctOnPage())ctDrawList();
-  if(announce&&m.sender_id!==user.id&&(!open||document.hidden))toast(`${ctFirst(m.sender_id)}${key==='team'?' in Team':''}: ${ctPreview(m).slice(0,70)}`);
+  if(announce&&m.sender_id!==user.id&&(!open||document.hidden)){const msg=`${ctFirst(m.sender_id)}${key==='team'?' in Team':''}: ${ctPreview(m).slice(0,70)}`;toast(msg);if(typeof sysNotify==='function')sysNotify(msg)}
   ctBadge();
 }
 async function ctMarkRead(){
