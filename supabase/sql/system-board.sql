@@ -118,3 +118,33 @@ alter table public.sys_notice_reads add column hidden boolean not null default f
   add column task_id uuid references public.sys_items(id) on delete set null;
 create policy sys_notice_reads_update_own on public.sys_notice_reads for update to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+-- 2026-12-15 (migration task_board_move_one_day): move one day's occurrence to another day.
+-- sys_moves(item_id, from_date -> to_date): that day's occurrence shows on to_date instead. The weekly pattern
+-- does not change. The owner moves anything; a manager moves only a task or upload that is theirs alone.
+create table public.sys_moves (
+  item_id uuid not null references public.sys_items(id) on delete cascade,
+  from_date date not null,
+  to_date date not null,
+  moved_by uuid references public.profiles(id) on delete set null default auth.uid(),
+  created_at timestamptz not null default now(),
+  primary key (item_id, from_date),
+  check (to_date <> from_date)
+);
+create index sys_moves_to on public.sys_moves (to_date);
+alter table public.sys_moves enable row level security;
+create or replace function public.sys_can_move(p_item uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.profiles where id = (select auth.uid()) and role = 'owner')
+      or exists (select 1 from public.sys_items i where i.id = p_item and i.kind <> 'meeting'
+                 and i.people = array[(select auth.uid())])
+$$;
+revoke all on function public.sys_can_move(uuid) from public, anon;
+grant execute on function public.sys_can_move(uuid) to authenticated;
+create policy sys_moves_read on public.sys_moves for select to authenticated
+  using ((select public.is_owner()) or exists (select 1 from public.sys_items i where i.id = item_id and (select auth.uid()) = any (i.people)));
+create policy sys_moves_insert on public.sys_moves for insert to authenticated with check (public.sys_can_move(item_id));
+create policy sys_moves_update on public.sys_moves for update to authenticated using (public.sys_can_move(item_id)) with check (public.sys_can_move(item_id));
+create policy sys_moves_delete on public.sys_moves for delete to authenticated using (public.sys_can_move(item_id));
+revoke all on public.sys_moves from anon;

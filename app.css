@@ -959,3 +959,23 @@ img.ct-av{object-fit:cover;object-position:50% 18%}
 .sy-notices{margin-bottom:18px}
 .sy-nt-btns .btn-sm{height:30px;padding:0 10px}
 .hm2 .sy-strip{grid-template-columns:repeat(7,minmax(98px,1fr));min-width:716px;gap:6px}
+
+/* ── Move one day, and the day's brief ── */
+.sy-move{border:1px dashed rgba(21,48,46,.2);border-radius:14px;padding:12px 14px;margin:4px 0 14px;background:rgba(255,255,255,.5)}
+.sy-move b{display:flex;align-items:center;gap:6px;font-size:13.5px}
+.sy-move p{font-size:12.5px;color:var(--ink-2);margin:2px 0 8px}
+.sy-move p.err{color:var(--rose);margin:6px 0 0;min-height:0}
+.sy-move-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sy-move-row .inp{width:170px;height:36px}
+.sy-chip-b small i{font-size:11px}
+.sy-brief .hm-date{margin-bottom:2px}
+.sy-brief h3{font-size:12.5px;font-weight:700;color:var(--ink-2);margin:14px 0 6px}
+.sb-list{display:grid;gap:6px;margin-bottom:6px}
+.sb-row{display:flex;align-items:center;gap:6px;padding:8px 12px 8px 6px;border-radius:12px;background:rgba(255,255,255,.85);border:1px solid var(--hair);font-size:13.5px;text-decoration:none;color:inherit}
+.sb-row.meeting{background:var(--teal-soft);border-color:transparent}
+.sb-row.upload{background:var(--sun-soft);border-color:transparent}
+.sb-row em{font-style:normal;font-size:11px;font-weight:800;color:var(--teal-deep)}
+.sb-row small{color:var(--ink-3);margin-left:4px}
+.sb-row .tm-av{width:30px;height:30px;font-size:12px;margin:0 6px 0 4px}
+.sb-list.late .sb-row{border-color:var(--rose);box-shadow:inset 3px 0 0 var(--rose)}
+a.sb-row:hover{background:#fff}
