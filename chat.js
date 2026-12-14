@@ -28,7 +28,9 @@ function ctBody(t){return String(t).split(/(https?:\/\/[^\s<>"']+)/g).map((p,i)=
 function ctPreview(m){return m.kind==='image'?'Photo'+(m.body?': '+m.body:''):m.kind==='audio'?'Voice message':(m.body||'').replace(/\s+/g,' ')}
 function ctOnPage(){return !!document.getElementById('ct-thread')}
 function ctUnread(key){const last=CT.reads[key]||0;return CT.recent.filter(m=>ctKey(m)===key&&m.sender_id!==user.id&&m.id>last).length}
-function ctKeys(){return ['team',...CT.people.map(p=>p.id)]}
+/* The owner has a private chat with each manager. A manager has one only with the owner. */
+function ctPeers(){return isOwner()?CT.people:CT.people.filter(p=>p.role==='owner')}
+function ctKeys(){return ['team',...ctPeers().map(p=>p.id)]}
 function ctTotalUnread(){return ctKeys().reduce((s,k)=>s+ctUnread(k),0)}
 
 /* ── data ── */
@@ -58,7 +60,7 @@ async function ctShow(key){
   const box=document.getElementById('ct-thread');if(!box)return;
   ctResetComposer();
   box.innerHTML='<div class="ct-empty"><div class="spin" style="margin:auto"></div></div>';
-  try{if(!CT.ready)await ctLoadOverview();if(key!=='team'&&!ctPerson(key))key='team';CT.peer=key;await ctLoadThread()}
+  try{if(!CT.ready)await ctLoadOverview();if(!ctKeys().includes(key))key='team';CT.peer=key;await ctLoadThread()}
   catch(e){box.innerHTML=`<div class="ct-empty"><i class="ti ti-alert-circle"></i><b>Chat did not load</b><span>${esc(e.message)}</span></div>`;return}
   if(!document.getElementById('ct-thread')||CT.peer!==key)return;
   CT.readAtOpen=ctUnread(key)?(CT.reads[key]||0):Infinity;
@@ -76,11 +78,11 @@ async function renderChat(){
 /* Manager's Home: a Messages card with a tab for each chat. */
 async function ctHome(){
   const box=document.getElementById('ct-home');if(!box)return;
-  box.innerHTML=`<section class="glass ct-card"><div class="card-h"><h2><i class="ti ti-messages"></i> Messages</h2><div class="ct-tabs" id="ct-tabs" role="tablist"></div></div>
-    <section class="ct-thread ct-inline" id="ct-thread"></section></section>`;
+  box.innerHTML=`<section class="glass ct-side"><div class="ct-side-h"><b><i class="ti ti-messages"></i> Messages</b><div class="ct-tabs" id="ct-tabs" role="tablist"></div></div>
+    <section class="ct-thread" id="ct-thread"></section></section>`;
   if(!CT.ready){try{await ctLoadOverview()}catch(e){console.warn('chat',e.message)}}
   const boss=CT.people.find(p=>p.role==='owner'),saved=localStorage.getItem('sa-chat-peer');
-  await ctShow(saved&&(saved==='team'||ctPerson(saved))?saved:boss?boss.id:'team');
+  await ctShow(saved&&ctKeys().includes(saved)?saved:boss?boss.id:'team');
 }
 function ctDrawList(){
   const row=(key,name,sub,av)=>{const last=CT.recent.find(m=>ctKey(m)===key),un=ctUnread(key);
@@ -89,10 +91,10 @@ function ctDrawList(){
       <small>${last?esc((key==='team'||last.sender_id===user.id?ctFirst(last.sender_id)+': ':'')+ctPreview(last).slice(0,80)):esc(sub)}</small>${un?`<span class="nav-badge" aria-label="${un} unread">${un}</span>`:''}</button>`};
   const list=document.getElementById('ct-list');
   if(list)list.innerHTML=row('team','Team','Everyone on the team','<span class="tm-av"><i class="ti ti-users"></i></span>')+
-    CT.people.map(p=>row(p.id,p.name||'',p.role==='owner'?'Owner':'Manager',ctAv(p))).join('');
+    ctPeers().map(p=>row(p.id,p.name||'',p.role==='owner'?'Owner':'Manager',ctAv(p))).join('');
   const tabs=document.getElementById('ct-tabs');
   if(tabs){const tab=(key,label)=>{const un=ctUnread(key);return `<button role="tab" aria-selected="${CT.peer===key}" class="${CT.peer===key?'on':''}" onclick="ctOpen('${key}')">${esc(label)}${un?`<span class="nav-badge">${un}</span>`:''}</button>`};
-    tabs.innerHTML=[...CT.people.filter(p=>p.role==='owner'),...CT.people.filter(p=>p.role!=='owner')].map(p=>tab(p.id,(p.name||'').split(' ')[0])).join('')+tab('team','Team')}
+    tabs.innerHTML=ctPeers().map(p=>tab(p.id,(p.name||'').split(' ')[0])).join('')+tab('team','Team')}
 }
 function ctMsgsHtml(){
   let html='',prev=null,prevDay='',marked=false;

@@ -11,7 +11,8 @@ Who does what, on which day.
 ## Managers: Home
 - "From <owner>": notices for them. A notice stays after "Got it" while the task it is linked to is running, then goes away by itself. They can remove it, or press "Make it my task" to turn it into a task on their own week (the notice then goes away).
 - "Your week": today's items with tick boxes, then the seven days. "Add my own task" adds a task only for themselves; they can change or delete only tasks they added.
-- "Messages": the chat with the owner, the Team room and the other managers.
+- The page opens with their photo and a line of what waits today. "Today" comes first, with a ring showing how many tasks are ticked.
+- "Messages" sits beside the page: the chat with the owner and the Team room.
 - Managers see only items and notices addressed to them.
 
 ## Reminders

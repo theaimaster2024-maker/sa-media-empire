@@ -331,15 +331,28 @@ async function sysHome(){
         <button class="btn btn-ghost btn-sm" onclick="sysNoticeToTask('${nt.id}')"><i class="ti ti-checkbox"></i>Make it my task</button>
         <button class="btn btn-ghost btn-sm" onclick="sysHideNotice('${nt.id}')" aria-label="Remove this notice from my Home"><i class="ti ti-x"></i>Remove</button></span></div></div>`}).join('');
   const todayList=sysDayItems(me,today);sysBadge();
+  const td=sysProgress(me,[today]),left=sysLeft(me,today),meets=todayList.filter(it=>it.kind==='meeting');
+  const nowT=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Dhaka',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());
+  const next=meets.find(it=>it.start_time&&it.start_time.slice(0,5)>=nowT);
+  const sum=document.getElementById('hm-sum');
+  if(sum)sum.innerHTML=[
+    td.all?(left.now?`<span class="pill sun"><i class="ti ti-bell"></i>${left.now} to do today</span>`:'<span class="pill"><i class="ti ti-check"></i>All done for today</span>'):`<span class="pill grey"><i class="ti ti-coffee"></i>${w===SYS_OFF_DAY?'Day off':'No tasks today'}</span>`,
+    left.late?`<span class="pill rose"><i class="ti ti-alert-triangle"></i>${left.late} not done from earlier</span>`:'',
+    next?`<span class="pill"><i class="ti ti-users"></i>Meeting at ${sysTime(next.start_time)}</span>`:'',
+    unread.length?`<span class="pill sun"><i class="ti ti-speakerphone"></i>${unread.length} new notice${unread.length===1?'':'s'}</span>`:''].join('');
   const hasAny=days.some(d=>sysDayItems(me,d).length);
-  box.innerHTML=`${shown.length?`<section class="glass card sy-notices"><div class="card-h"><h2><i class="ti ti-speakerphone"></i> From ${esc(boss)}</h2>${unread.length?`<span class="pill sun">${unread.length} new</span>`:''}</div>${noticeHtml}</section>`:''}
+  const bossP=SYS.people.find(p=>p.role==='owner');
+  box.innerHTML=`<section class="glass sy-focus">
+      <div class="sy-ring${td.all&&td.done===td.all?' full':''}" style="--p:${td.all?Math.round(td.done/td.all*100):0}" role="img" aria-label="${td.done} of ${td.all} tasks done today">${td.all?`<b>${td.done}/${td.all}</b><small>done today</small>`:`<i class="ti ${w===SYS_OFF_DAY?'ti-beach':'ti-coffee'}"></i><small>${w===SYS_OFF_DAY?'Day off':'No tasks'}</small>`}</div>
+      <div class="sy-focus-main"><div class="card-h"><h2>Today, ${SYS_DAYS[w]}</h2><span class="sub">${sysFmt(today,{day:'numeric',month:'long'})}</span>
+          ${isOwner()?'':`<button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="sysOpenItem()"><i class="ti ti-plus"></i>Add my own task</button>`}</div>
+        <div class="sy-today">${todayList.length?todayList.map(it=>sysChip(it,me,today,{tick:true})).join(''):`<p class="hint">${w===SYS_OFF_DAY?'Day off. Rest well.':hasAny?'Nothing on the board for today.':`Nothing on the board for you yet. ${esc(boss)} gives you tasks and meetings here, and you can add your own.`}</p>`}</div></div>
+    </section>
+    ${shown.length?`<section class="glass card sy-notices"><div class="card-h"><h2>${sysAv(bossP)} From ${esc(boss)}</h2>${unread.length?`<span class="pill sun">${unread.length} new</span>`:''}</div>${noticeHtml}</section>`:''}
     <section class="glass card sy-home">
-      <div class="card-h"><h2>Your week</h2>${(()=>{const l=sysLeft(me,today);return l.now||l.late?`<span class="pill sun"><i class="ti ti-bell"></i>${l.now?`${l.now} to do today`:''}${l.now&&l.late?', ':''}${l.late?`${l.late} not done from earlier`:''}</span>`:todayList.some(it=>it.kind!=='meeting')?'<span class="pill"><i class="ti ti-check"></i>All done for today</span>':''})()}
-        <span class="sub" style="margin-left:auto">${sysRange(mon)}</span>${isOwner()?'':`<button class="btn btn-ghost btn-sm" onclick="sysOpenItem()"><i class="ti ti-plus"></i>Add my own task</button>`}</div>
-      <div class="sy-today"><h3>Today, ${SYS_DAYS[w]}</h3>
-        ${todayList.length?todayList.map(it=>sysChip(it,me,today,{tick:true})).join(''):`<p class="hint">${w===SYS_OFF_DAY?'Day off. Rest well.':hasAny?'Nothing on the board for today.':`Nothing on the board for you yet. ${esc(boss)} gives you tasks and meetings here, and you can add your own.`}</p>`}</div>
-      <div class="sy-scroll"><div class="sy-strip">${days.map(d=>{const dw=sysDow(d),list=sysDayItems(me,d);
-        return `<div class="sy-col${d===today?' today':''}${dw===SYS_OFF_DAY?' off':''}"><div class="sy-col-h"><b>${SYS_DAYS[dw].slice(0,3)}</b><span>${Number(d.slice(8))}</span></div>
+      <div class="card-h"><h2>This week</h2>${left.late?`<span class="pill rose"><i class="ti ti-alert-triangle"></i>${left.late} not done from earlier</span>`:''}<span class="sub" style="margin-left:auto">${sysRange(mon)}</span></div>
+      <div class="sy-scroll"><div class="sy-strip">${days.map(d=>{const dw=sysDow(d),list=sysDayItems(me,d),pr=sysProgress(me,[d]);
+        return `<div class="sy-col${d===today?' today':''}${dw===SYS_OFF_DAY?' off':''}"><div class="sy-col-h"><b>${SYS_DAYS[dw].slice(0,3)}</b><span>${Number(d.slice(8))}</span>${pr.all?`<em>${pr.done}/${pr.all}</em>`:''}</div>
           ${list.map(it=>sysChip(it,me,d,{tick:d<=today})).join('')||`<p class="hint">${dw===SYS_OFF_DAY?'Day off':'—'}</p>`}</div>`}).join('')}</div></div>
     </section>`;
 }

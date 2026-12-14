@@ -74,3 +74,11 @@ create policy chat_files_read on storage.objects for select to authenticated
     or exists (select 1 from public.chat_messages m where m.file_path = name)));
 create policy chat_files_delete_own on storage.objects for delete to authenticated
   using (bucket_id = 'chat-files' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- 2026-12-15 (migration chat_private_only_with_owner): private chats are only between the owner and one manager.
+drop policy chat_messages_send on public.chat_messages;
+create policy chat_messages_send on public.chat_messages for insert to authenticated
+  with check (sender_id = (select auth.uid()) and (select public.is_team_member())
+    and (to_id is null
+      or ((select public.is_owner()) and exists (select 1 from public.profiles p where p.id = to_id and p.role = 'manager'))
+      or exists (select 1 from public.profiles p where p.id = to_id and p.role = 'owner')));
