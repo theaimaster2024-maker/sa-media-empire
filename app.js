@@ -104,9 +104,9 @@ $('#menu-btn').onclick=()=>document.body.classList.toggle('nav-open');
 document.addEventListener('click',e=>{if(document.body.classList.contains('nav-open')&&!e.target.closest('.side')&&!e.target.closest('#menu-btn'))document.body.classList.remove('nav-open')});
 
 async function startApp(u){
-  user=u;const {data}=await sb.from('profiles').select('id,name,role').eq('id',u.id).single();profile=data;
+  user=u;const {data}=await sb.from('profiles').select('id,name,role,photo_url').eq('id',u.id).single();profile=data;
   $('#auth').style.display='none';$('#app').style.display='block';
-  const name=profile?.name||u.email.split('@')[0];$('#me-name').textContent=name;$('#me-av').textContent=name[0].toUpperCase();$('#me-role').textContent=profile?.role||'';
+  const name=profile?.name||u.email.split('@')[0];$('#me-name').textContent=name;$('#me-av').textContent=name[0].toUpperCase();if(profile?.photo_url)$('#me-av').innerHTML=`<img src="${esc(profile.photo_url)}" alt="">`;$('#me-role').textContent=profile?.role||'';
   document.querySelectorAll('.brand-sub').forEach(el=>el.textContent=isOwner()?'Finance workspace':'Team workspace');
   buildNav();if(isOwner())setTimeout(()=>window.bcBadge&&bcBadge(),800);setTimeout(apBadge,900);setTimeout(()=>window.sysBadge&&sysBadge(),1100);setTimeout(()=>window.ctStart&&ctStart(),1300);setInterval(()=>{if(!document.hidden&&window.sysBadge)sysBadge()},120000);setInterval(()=>{if(!document.hidden)apBadge()},120000);
   if(isOwner()){try{await loadData()}catch(e){$('#view').innerHTML=errorBox(e.message)}}
@@ -118,7 +118,7 @@ const PAGES={
   home:{t:'Home',i:'ti-home',g:'',all:1,staffNav:1},
   dashboard:{t:'Dashboard',i:'ti-layout-dashboard',g:'',owner:1},
   system:{t:'Task board',i:'ti-calendar-week',g:'',owner:1},
-  chat:{t:'Chat',i:'ti-messages',g:'',all:1},
+  chat:{t:'Chat',i:'ti-messages',g:'',all:1,hide:1},
   hisab:{t:'Hisab',i:'ti-wallet',g:'Money',owner:1},
   transactions:{t:'Transactions',i:'ti-arrows-exchange',g:'Money',owner:1},
   channels:{t:'Channels',i:'ti-brand-youtube',g:'Money',owner:1},
@@ -138,7 +138,7 @@ const PAGES={
 function canSee(p){return isOwner()||(!!p.all&&!!profile)}
 function buildNav(){
   let html='',g=null;
-  for(const [k,p] of Object.entries(PAGES)){if(!canSee(p)||(p.staffNav&&isOwner()))continue;if(p.g!==g){g=p.g;if(g)html+=`<div class="nav-group">${g}</div>`}html+=`<a href="#/${k}" data-pg="${k}"><i class="ti ${p.i}"></i>${p.t}</a>`}
+  for(const [k,p] of Object.entries(PAGES)){if(!canSee(p)||p.hide||(p.staffNav&&isOwner()))continue;if(p.g!==g){g=p.g;if(g)html+=`<div class="nav-group">${g}</div>`}html+=`<a href="#/${k}" data-pg="${k}"><i class="ti ${p.i}"></i>${p.t}</a>`}
   $('#nav').innerHTML=html;
 }
 window.addEventListener('hashchange',route);
@@ -150,14 +150,14 @@ async function route(){
   document.body.classList.remove('solo');
   let key=PAGES[pg]?pg:pg==='channel'?'channels':(isOwner()?'dashboard':'home');
   if(!canSee(PAGES[key])){$('#view').innerHTML=`<div class="blocked glass"><h1>This page is owner-only</h1><p>Your account can use the Video upload board, Voice and Library. Finance and private notes are for the owner.</p><a class="btn btn-primary" href="#/uploads" style="margin-right:8px">Go to Video upload</a><button class="btn btn-ghost" onclick="$('#logout').click()">Sign out</button></div>`;return}
-  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.pg===key));
+  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.pg===(key==='chat'?(isOwner()?'system':'home'):key)));
   document.querySelectorAll('dialog[open]').forEach(d=>d.close());  document.body.classList.remove('nav-open');window.scrollTo(0,0);
   document.title=(pg==='channel'&&arg?chName(arg):PAGES[key].t)+' · SA Media Empire';
   document.body.classList.toggle('pg-hisab',key==='hisab');
   const v=$('#view');
   try{
     if(pg==='channel'&&arg)return renderChannel(arg);
-    ({home:renderHome,system:renderSystem,chat:renderChat,team:renderTeam,dashboard:()=>{renderDashboard();apInbox()},hisab:renderHisab,transactions:renderTransactions,channels:renderChannels,partners:renderPartners,subscriptions:renderSubs,reports:renderReports,uploads:renderUploads,voice:renderVoice,library:renderLibrary,competitors:renderCompetitors,feed:renderFeed,comments:renderBlogComments,notes:renderNotes,settings:renderSettings})[key]();
+    ({home:renderHome,system:()=>arg?renderPerson(arg):renderSystem(),chat:renderChat,team:renderTeam,dashboard:()=>{renderDashboard();apInbox()},hisab:renderHisab,transactions:renderTransactions,channels:renderChannels,partners:renderPartners,subscriptions:renderSubs,reports:renderReports,uploads:renderUploads,voice:renderVoice,library:renderLibrary,competitors:renderCompetitors,feed:renderFeed,comments:renderBlogComments,notes:renderNotes,settings:renderSettings})[key]();
   }catch(e){console.error(e);v.innerHTML=errorBox(e.message)}
 }
 function errorBox(msg){return `<div class="glass card empty"><i class="ti ti-alert-circle"></i><b>Something didn’t load</b>${esc(msg)}<div style="margin-top:14px"><button class="btn btn-ghost" onclick="refresh()">Try again</button></div></div>`}

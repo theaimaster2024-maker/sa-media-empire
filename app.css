@@ -852,3 +852,72 @@ button.sy-tick:hover{color:var(--teal)}
 .ct-empty i{font-size:30px}
 .ct-empty b{color:var(--ink);font-size:15px}
 @media (max-width:860px){.ct{grid-template-columns:1fr;height:calc(100dvh - 200px)}.ct-thread{display:none}.ct.open .ct-list{display:none}.ct.open .ct-thread{display:flex}.ct-back{display:grid}.ct-msg{max-width:90%}.ct-hint{display:none}.ct-del{opacity:.65}.ct-form{padding-bottom:12px}}
+
+/* ── Team photos, one page per person, chat inside it ── */
+img.ph{object-fit:cover;object-position:50% 18%;padding:0;background:var(--teal-soft)}
+.me-av{overflow:hidden}
+.me-av img{width:100%;height:100%;object-fit:cover;object-position:50% 18%}
+a.sy-person{text-decoration:none;color:inherit;grid-template-columns:auto 1fr auto;transition:transform .12s,box-shadow .12s}
+a.sy-person:hover{transform:translateY(-2px);box-shadow:var(--shadow),0 22px 40px -28px rgba(21,48,46,.55)}
+.sy-person .tm-av{width:52px;height:52px;font-size:18px}
+.sy-person-go{display:flex;align-items:center;gap:8px;color:var(--ink-3);font-size:18px}
+.sy-person-go .nav-badge{margin:0}
+a.sy-who{text-decoration:none;color:inherit}
+a.sy-who:hover b{text-decoration:underline}
+.sy-who .tm-av{width:40px;height:40px}
+.sy-nt.ended{opacity:.6}
+.page-head .actions .nav-badge,.btn .nav-badge{margin-left:2px}
+#sys-person{display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:18px;align-items:start}
+#sp-main{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;min-width:0}
+.sp-chat{position:sticky;top:18px;height:calc(100dvh - 56px);min-height:480px}
+.sp-head{display:flex;align-items:center;gap:20px;padding:22px 24px;flex-wrap:wrap}
+.sp-photo{width:92px;height:92px;border-radius:26px;flex:none;display:grid;place-items:center;background:var(--teal);color:#fff;font-size:34px;font-weight:800}
+.sp-head-t{flex:1;min-width:180px}
+.sp-head-t h1{font-family:var(--serif);font-weight:500;font-size:34px;letter-spacing:-1px;line-height:1.1}
+.sp-head-t p{color:var(--ink-2);margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sp-head .actions{display:flex;gap:8px;flex-wrap:wrap}
+.sp-list{display:grid;gap:6px}
+.sp-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--hair);border-radius:14px;background:rgba(255,255,255,.6);text-align:left;cursor:pointer;width:100%}
+.sp-row:hover{background:#fff}
+.sp-row-t b{display:block;font-size:14px;font-weight:650;overflow-wrap:anywhere}
+.sp-row-t b em{font-style:normal;font-size:11px;font-weight:800;color:var(--teal-deep);margin-right:2px}
+.sp-row-t small{color:var(--ink-3);font-size:12.5px}
+.sp-row>i{color:var(--ink-3)}
+@media (max-width:1280px){#sys-person{grid-template-columns:1fr}.sp-chat{position:static;height:620px}}
+@media (max-width:1720px){#sp-main .r-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Chat: photos, voice notes, the composer buttons, the card on Home */
+.ct-row img.tm-av{grid-row:1/3;width:42px;height:42px}
+.ct-head img.tm-av{width:40px;height:40px}
+img.ct-av{object-fit:cover;object-position:50% 18%}
+.ct-form .icon-btn{flex:none;width:40px;height:40px;margin-bottom:2px;font-size:18px}
+#ct-mic.rec{background:var(--rose);color:#fff;border-color:transparent}
+.ct-att{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 16px 0;border-top:1px solid var(--hair)}
+.ct-att[hidden]{display:none}
+.ct-att+.ct-form{border-top:0}
+.ct-chip{position:relative;display:inline-flex;align-items:center}
+.ct-chip img{width:72px;height:72px;border-radius:14px;object-fit:cover;border:1px solid var(--hair)}
+.ct-chip audio{height:40px;max-width:240px}
+.ct-chip button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--ink);color:#fff;display:grid;place-items:center;cursor:pointer;font-size:12px}
+.ct-chip.aud{padding-right:14px}
+.ct-rec{display:inline-flex;align-items:center;gap:10px;font-size:13px}
+.ct-rec>i{width:10px;height:10px;border-radius:50%;background:var(--rose);animation:ct-pulse 1s infinite}
+@keyframes ct-pulse{50%{opacity:.25}}
+.ct-msg.media .ct-bub{padding:6px 6px 4px}
+.ct-msg.media .ct-text{padding:4px 6px 0}
+.ct-msg.media .ct-bub time{padding:0 6px}
+.ct-pic{display:block;border:0;padding:0;background:transparent;cursor:zoom-in;border-radius:12px;overflow:hidden}
+.ct-pic img{display:block;max-width:min(320px,100%);max-height:320px;min-width:120px;min-height:80px;border-radius:12px;background:rgba(21,48,46,.08)}
+.ct-bub audio{display:block;height:40px;max-width:min(280px,100%)}
+.ct-view{text-align:center}
+.ct-view img{max-width:100%;max-height:72vh;border-radius:14px}
+.ct-card{padding:18px 20px 6px;margin-bottom:28px}
+.ct-card .card-h{margin-bottom:10px;flex-wrap:wrap}
+.ct-card .card-h h2 i{color:var(--teal)}
+.ct-tabs{display:inline-flex;background:rgba(21,48,46,.06);border-radius:999px;padding:3px;gap:2px}
+.ct-tabs button{border:0;background:transparent;height:32px;padding:0 14px;border-radius:999px;font-weight:650;font-size:13px;color:var(--ink-2);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.ct-tabs button.on{background:#fff;color:var(--ink);box-shadow:0 3px 10px -6px rgba(21,48,46,.5)}
+.ct-tabs .nav-badge{margin:0}
+.ct-inline{height:460px;border:1px solid var(--hair);border-radius:18px;background:rgba(255,255,255,.35)}
+.ct-inline .ct-hint{padding-bottom:8px}
+@media (max-width:860px){.ct-inline{height:70dvh}.ct-chip audio{max-width:180px}}
