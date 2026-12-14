@@ -108,7 +108,7 @@ async function startApp(u){
   $('#auth').style.display='none';$('#app').style.display='block';
   const name=profile?.name||u.email.split('@')[0];$('#me-name').textContent=name;$('#me-av').textContent=name[0].toUpperCase();$('#me-role').textContent=profile?.role||'';
   document.querySelectorAll('.brand-sub').forEach(el=>el.textContent=isOwner()?'Finance workspace':'Team workspace');
-  buildNav();if(isOwner())setTimeout(()=>window.bcBadge&&bcBadge(),800);setTimeout(apBadge,900);setTimeout(()=>window.sysBadge&&sysBadge(),1100);setInterval(()=>{if(!document.hidden&&window.sysBadge)sysBadge()},120000);setInterval(()=>{if(!document.hidden)apBadge()},120000);
+  buildNav();if(isOwner())setTimeout(()=>window.bcBadge&&bcBadge(),800);setTimeout(apBadge,900);setTimeout(()=>window.sysBadge&&sysBadge(),1100);setTimeout(()=>window.ctStart&&ctStart(),1300);setInterval(()=>{if(!document.hidden&&window.sysBadge)sysBadge()},120000);setInterval(()=>{if(!document.hidden)apBadge()},120000);
   if(isOwner()){try{await loadData()}catch(e){$('#view').innerHTML=errorBox(e.message)}}
   route();
 }
@@ -118,6 +118,7 @@ const PAGES={
   home:{t:'Home',i:'ti-home',g:'',all:1,staffNav:1},
   dashboard:{t:'Dashboard',i:'ti-layout-dashboard',g:'',owner:1},
   system:{t:'Task board',i:'ti-calendar-week',g:'',owner:1},
+  chat:{t:'Chat',i:'ti-messages',g:'',all:1},
   hisab:{t:'Hisab',i:'ti-wallet',g:'Money',owner:1},
   transactions:{t:'Transactions',i:'ti-arrows-exchange',g:'Money',owner:1},
   channels:{t:'Channels',i:'ti-brand-youtube',g:'Money',owner:1},
@@ -156,7 +157,7 @@ async function route(){
   const v=$('#view');
   try{
     if(pg==='channel'&&arg)return renderChannel(arg);
-    ({home:renderHome,system:renderSystem,team:renderTeam,dashboard:()=>{renderDashboard();apInbox()},hisab:renderHisab,transactions:renderTransactions,channels:renderChannels,partners:renderPartners,subscriptions:renderSubs,reports:renderReports,uploads:renderUploads,voice:renderVoice,library:renderLibrary,competitors:renderCompetitors,feed:renderFeed,comments:renderBlogComments,notes:renderNotes,settings:renderSettings})[key]();
+    ({home:renderHome,system:renderSystem,chat:renderChat,team:renderTeam,dashboard:()=>{renderDashboard();apInbox()},hisab:renderHisab,transactions:renderTransactions,channels:renderChannels,partners:renderPartners,subscriptions:renderSubs,reports:renderReports,uploads:renderUploads,voice:renderVoice,library:renderLibrary,competitors:renderCompetitors,feed:renderFeed,comments:renderBlogComments,notes:renderNotes,settings:renderSettings})[key]();
   }catch(e){console.error(e);v.innerHTML=errorBox(e.message)}
 }
 function errorBox(msg){return `<div class="glass card empty"><i class="ti ti-alert-circle"></i><b>Something didn’t load</b>${esc(msg)}<div style="margin-top:14px"><button class="btn btn-ghost" onclick="refresh()">Try again</button></div></div>`}

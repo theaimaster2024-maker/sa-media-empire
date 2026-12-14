@@ -1,0 +1,49 @@
+-- Team chat (applied 2026-12-15, migration team_chat).
+-- chat_messages: to_id null = the team room; otherwise a private chat between sender_id and to_id.
+--   The team room is read by every owner or manager. A private chat is read only by its two people
+--   (the owner cannot read a private chat between two managers). People delete only their own messages.
+-- chat_reads: per person, the id of the last message they have seen in each chat (peer = 'team' or a profile id).
+-- chat_messages is in the supabase_realtime publication so new messages arrive live.
+
+create or replace function public.is_team_member()
+returns boolean language sql stable security definer set search_path = ''
+as $$ select exists(select 1 from public.profiles where id = (select auth.uid()) and role in ('owner','manager')) $$;
+revoke all on function public.is_team_member() from public, anon;
+grant execute on function public.is_team_member() to authenticated;
+
+create table public.chat_messages (
+  id bigint generated always as identity primary key,
+  sender_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  to_id uuid references public.profiles(id) on delete cascade,
+  body text not null check (char_length(body) between 1 and 4000),
+  created_at timestamptz not null default now(),
+  check (to_id is null or to_id <> sender_id)
+);
+create index chat_messages_to on public.chat_messages (to_id, id);
+create index chat_messages_sender on public.chat_messages (sender_id, id);
+
+create table public.chat_reads (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  peer text not null check (char_length(peer) between 1 and 40),
+  last_read_id bigint not null default 0,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, peer)
+);
+
+alter table public.chat_messages enable row level security;
+alter table public.chat_reads enable row level security;
+
+create policy chat_messages_read on public.chat_messages for select to authenticated
+  using ((select public.is_team_member()) and (to_id is null or sender_id = (select auth.uid()) or to_id = (select auth.uid())));
+create policy chat_messages_send on public.chat_messages for insert to authenticated
+  with check (sender_id = (select auth.uid()) and (select public.is_team_member())
+    and (to_id is null or exists (select 1 from public.profiles p where p.id = to_id and p.role in ('owner','manager'))));
+create policy chat_messages_delete_own on public.chat_messages for delete to authenticated
+  using (sender_id = (select auth.uid()));
+
+create policy chat_reads_own_select on public.chat_reads for select to authenticated using (user_id = (select auth.uid()));
+create policy chat_reads_own_insert on public.chat_reads for insert to authenticated with check (user_id = (select auth.uid()));
+create policy chat_reads_own_update on public.chat_reads for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+revoke all on public.chat_messages, public.chat_reads from anon;
+alter publication supabase_realtime add table public.chat_messages;
