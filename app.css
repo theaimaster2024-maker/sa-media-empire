@@ -720,3 +720,84 @@ body.solo .main{margin:0;padding:14px;max-width:none}
 .tm-txt{display:grid;min-width:0}.tm-txt small{color:var(--ink-3);font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
 .tm-ch{display:flex;gap:6px;flex-wrap:wrap}
 @media (max-width:760px){.tm-row{grid-template-columns:auto 1fr;}.tm-row>.pill,.tm-ch,.tm-btns{grid-column:2}}
+
+/* ── System board (system.js): the team's week, meetings and notices ── */
+.fld[hidden]{display:none}
+.sy-person{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;padding:18px 20px}
+.sy-person-t b{display:block;font-size:15px}
+.sy-person-t small{color:var(--ink-3);font-size:12.5px}
+.sy-bar-w{grid-column:1/-1;height:6px;border-radius:99px;background:rgba(21,48,46,.08);overflow:hidden;margin-top:10px}
+.sy-bar-w span{display:block;height:100%;background:var(--teal);border-radius:99px}
+.sy-person em{grid-column:1/-1;font-style:normal;font-size:12px;color:var(--ink-3)}
+.sy-week{padding:0;overflow:hidden}
+.sy-nav{display:flex;align-items:center;gap:8px;padding:18px 22px;flex-wrap:wrap}
+.sy-nav h2{font-family:var(--serif);font-weight:500;font-size:24px;letter-spacing:-.4px;margin-right:auto}
+.sy-legend{display:flex;gap:12px;margin-right:8px;font-size:12px;color:var(--ink-2)}
+.sy-legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:#fff;border:1px solid rgba(21,48,46,.18)}
+.sy-legend .meeting::before{background:var(--teal-soft);border-color:transparent}
+.sy-legend .upload::before{background:var(--sun-soft);border-color:transparent}
+.sy-scroll{overflow-x:auto}
+.sy-grid{display:grid;grid-template-columns:112px repeat(7,minmax(134px,1fr));min-width:1050px;border-top:1px solid var(--hair)}
+.sy-grid>*{border-right:1px solid var(--hair);border-bottom:1px solid var(--hair);min-width:0}
+.sy-grid>*:nth-child(8n){border-right:0}
+.sy-day{padding:12px 12px 10px;display:flex;flex-direction:column;gap:1px;background:rgba(255,255,255,.35)}
+.sy-day b{font-size:13px}
+.sy-day span{font-size:12px;color:var(--ink-3)}
+.sy-day em{font-style:normal;font-size:11px;font-weight:700;color:var(--ink-3);margin-top:4px;display:flex;align-items:center;gap:4px}
+.sy-day em.up{color:#7C5612}
+.sy-day.today{background:var(--teal);color:#fff}
+.sy-day.today span,.sy-day.today em,.sy-day.today em.up{color:rgba(255,255,255,.88)}
+.sy-corner{background:rgba(255,255,255,.35)}
+.sy-who{padding:14px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.sy-who .tm-av{width:34px;height:34px;font-size:13px}
+.sy-cell{padding:8px;display:flex;flex-direction:column;gap:6px;min-height:124px}
+.sy-cell.today{background:rgba(14,124,116,.06)}
+.sy-cell.off,.sy-day.off,.sy-col.off{background:repeating-linear-gradient(135deg,rgba(21,48,46,.035) 0 8px,transparent 8px 16px)}
+.sy-add{margin-top:auto;align-self:flex-start;width:28px;height:28px;border-radius:50%;border:1px dashed rgba(21,48,46,.25);background:transparent;color:var(--ink-3);cursor:pointer;display:grid;place-items:center;opacity:.6}
+.sy-add:hover,.sy-add:focus-visible{opacity:1;background:#fff;color:var(--teal-deep)}
+.sy-chip{display:flex;align-items:flex-start;border-radius:12px;background:rgba(255,255,255,.88);border:1px solid var(--hair)}
+.sy-chip.meeting{background:var(--teal-soft);border-color:transparent}
+.sy-chip.upload{background:var(--sun-soft);border-color:transparent}
+.sy-mark{flex:none;width:32px;height:32px;display:grid;place-items:center;font-size:17px;color:var(--ink-3);border:0;background:transparent;padding:0}
+.sy-chip.meeting .sy-mark{color:var(--teal-deep)}
+.sy-chip.upload .sy-mark{color:#7C5612}
+button.sy-tick{cursor:pointer;border-radius:10px}
+button.sy-tick:hover{color:var(--teal)}
+.sy-chip.done .sy-mark{color:var(--teal)}
+.sy-chip-b{flex:1;min-width:0;border:0;background:transparent;text-align:left;padding:7px 8px 7px 0;cursor:pointer;font-size:12.5px;line-height:1.35;display:flex;flex-direction:column;gap:1px;border-radius:10px}
+.sy-chip-b b{font-family:var(--num);font-size:11.5px}
+.sy-chip-b span{font-weight:600;overflow-wrap:anywhere}
+.sy-chip-b small{font-size:11px;color:var(--ink-2)}
+.sy-chip.done{opacity:.78}
+.sy-chip.done .sy-chip-b span{text-decoration:line-through;color:var(--ink-3)}
+.sy-nt{padding:14px 0;border-top:1px solid var(--hair)}
+.card-h+.sy-nt{border-top:0;padding-top:0}
+.sy-nt:last-child{padding-bottom:0}
+.sy-nt-body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px;line-height:1.55}
+.sy-nt.new .sy-nt-body{font-weight:650}
+.sy-nt-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.sy-nt-btns{margin-left:auto;display:flex;gap:6px}
+.sy-notices{margin-bottom:18px;box-shadow:inset 4px 0 0 var(--sun),var(--shadow)}
+.sy-notices .card-h h2 i{color:var(--sun)}
+.sy-home{margin-bottom:28px}
+.sy-today{margin-bottom:18px;display:grid;gap:6px;max-width:580px}
+.sy-today h3{font-size:13px;color:var(--ink-2);font-weight:700;margin-bottom:2px}
+.sy-today .sy-chip-b{font-size:14px;padding:10px 12px 10px 0}
+.sy-today .sy-chip-b b{font-size:12.5px}
+.sy-today .sy-mark{width:42px;height:42px;font-size:21px}
+.sy-strip{display:grid;grid-template-columns:repeat(7,minmax(126px,1fr));gap:8px;min-width:930px;padding-bottom:4px}
+.sy-col{border:1px solid var(--hair);border-radius:16px;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:112px;background:rgba(255,255,255,.4)}
+.sy-col.today{border-color:var(--teal);box-shadow:0 0 0 2px rgba(14,124,116,.15)}
+.sy-col-h{display:flex;align-items:baseline;gap:6px;padding:2px 4px}
+.sy-col-h b{font-size:12.5px}
+.sy-col-h span{font-size:12px;color:var(--ink-3)}
+.sy-col>.hint{padding:0 4px}
+.sy-people{display:flex;flex-wrap:wrap;gap:8px}
+.sy-check{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--hair);border-radius:12px;cursor:pointer;background:rgba(255,255,255,.7);font-weight:600}
+.sy-check input{accent-color:var(--teal);width:16px;height:16px}
+.sy-detail{display:flex;gap:26px;flex-wrap:wrap;margin-bottom:14px}
+.sy-detail small{display:block;font-size:12px;color:var(--ink-3)}
+.sy-note{white-space:pre-wrap;overflow-wrap:anywhere;background:rgba(21,48,46,.045);border-radius:12px;padding:12px 14px;margin-bottom:16px}
+#sy-kind button{display:inline-flex;align-items:center;gap:6px}
+@media (max-width:860px){.sy-nav h2{font-size:20px;width:100%}.sy-legend{display:none}}
+#sy-kind{align-self:flex-start}
