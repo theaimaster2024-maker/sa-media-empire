@@ -90,3 +90,11 @@ create policy sys_notice_reads_mark_own on public.sys_notice_reads for insert to
     and exists (select 1 from public.sys_notices n where n.id = notice_id));
 
 revoke all on public.sys_items, public.sys_done, public.sys_notices, public.sys_notice_reads from anon;
+
+-- 2026-12-15 (migration task_board_weekdays): a repeating item can fall on several days of the week.
+alter table public.sys_items add column weekdays smallint[]
+  check (weekdays is null or (cardinality(weekdays) between 1 and 7 and weekdays <@ array[0,1,2,3,4,5,6]::smallint[]));
+update public.sys_items set weekdays = array[weekday] where weekday is not null;
+alter table public.sys_items drop constraint sys_items_one_day_or_weekly;
+alter table public.sys_items add constraint sys_items_one_day_or_weekly
+  check ((on_date is not null) <> (weekday is not null or weekdays is not null));
