@@ -47,3 +47,30 @@ create policy chat_reads_own_update on public.chat_reads for update to authentic
 
 revoke all on public.chat_messages, public.chat_reads from anon;
 alter publication supabase_realtime add table public.chat_messages;
+
+-- 2026-12-15 (migration people_pages_and_chat_files), the chat part: photos and voice notes.
+-- A message is text, or an image or audio file in the private bucket "chat-files" under the sender's own folder.
+-- A file can be read by its uploader and by anyone who can read a message that points to it.
+alter table public.chat_messages add column kind text not null default 'text' check (kind in ('text','image','audio')),
+  add column file_path text;
+alter table public.chat_messages alter column body drop not null;
+alter table public.chat_messages drop constraint chat_messages_body_check;
+alter table public.chat_messages add constraint chat_messages_content check (
+  (body is null or char_length(body) between 1 and 4000)
+  and ((kind = 'text' and body is not null and file_path is null)
+    or (kind in ('image','audio') and file_path is not null and char_length(file_path) <= 300
+        and file_path like sender_id::text || '/%')));
+create index chat_messages_file on public.chat_messages (file_path) where file_path is not null;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('chat-files', 'chat-files', false, 15728640,
+  array['image/png','image/jpeg','image/webp','image/gif','audio/webm','audio/mp4','audio/ogg','audio/mpeg'])
+on conflict (id) do nothing;
+create policy chat_files_upload on storage.objects for insert to authenticated
+  with check (bucket_id = 'chat-files' and (select public.is_team_member())
+    and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy chat_files_read on storage.objects for select to authenticated
+  using (bucket_id = 'chat-files' and ((storage.foldername(name))[1] = (select auth.uid())::text
+    or exists (select 1 from public.chat_messages m where m.file_path = name)));
+create policy chat_files_delete_own on storage.objects for delete to authenticated
+  using (bucket_id = 'chat-files' and (storage.foldername(name))[1] = (select auth.uid())::text);

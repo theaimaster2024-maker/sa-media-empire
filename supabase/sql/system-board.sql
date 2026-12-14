@@ -98,3 +98,23 @@ update public.sys_items set weekdays = array[weekday] where weekday is not null;
 alter table public.sys_items drop constraint sys_items_one_day_or_weekly;
 alter table public.sys_items add constraint sys_items_one_day_or_weekly
   check ((on_date is not null) <> (weekday is not null or weekdays is not null));
+
+-- 2026-12-15 (migration people_pages_and_chat_files), the Task board part:
+-- photos on profiles; managers add, change and delete tasks they made for themselves;
+-- a notice stays while the work it is linked to runs, and a reader can hide it or turn it into a task.
+alter table public.profiles add column if not exists photo_url text check (photo_url is null or char_length(photo_url) <= 500);
+
+create policy sys_items_self_insert on public.sys_items for insert to authenticated
+  with check ((select public.is_team_member()) and created_by = (select auth.uid())
+    and people = array[(select auth.uid())] and kind in ('task','upload'));
+create policy sys_items_self_update on public.sys_items for update to authenticated
+  using (created_by = (select auth.uid()) and people = array[(select auth.uid())])
+  with check (created_by = (select auth.uid()) and people = array[(select auth.uid())] and kind in ('task','upload'));
+create policy sys_items_self_delete on public.sys_items for delete to authenticated
+  using (created_by = (select auth.uid()) and people = array[(select auth.uid())]);
+
+alter table public.sys_notices add column ends_on date, add column item_ids uuid[] not null default '{}';
+alter table public.sys_notice_reads add column hidden boolean not null default false,
+  add column task_id uuid references public.sys_items(id) on delete set null;
+create policy sys_notice_reads_update_own on public.sys_notice_reads for update to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
