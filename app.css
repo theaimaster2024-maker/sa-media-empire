@@ -801,3 +801,8 @@ button.sy-tick:hover{color:var(--teal)}
 #sy-kind button{display:inline-flex;align-items:center;gap:6px}
 @media (max-width:860px){.sy-nav h2{font-size:20px;width:100%}.sy-legend{display:none}}
 #sy-kind{align-self:flex-start}
+.sy-chip-b em{font-style:normal;font-size:10.5px;font-weight:800;letter-spacing:.02em;color:var(--teal-deep)}
+.sy-chip.upload .sy-chip-b em{color:#7C5612}
+.sy-chip.late{border-color:var(--rose);box-shadow:inset 3px 0 0 var(--rose)}
+.sy-chip-b small.sy-late{color:#8E2F42;font-weight:700}
+.sy-quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
