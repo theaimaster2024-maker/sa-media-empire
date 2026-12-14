@@ -42,25 +42,20 @@ async function renderHome(){
       <div class="hm-ch-stats"><span><b>${d}</b>Draft</span><span><b>${r}</b>To upload</span><span><b>${u}</b>Uploaded</span></div>
     </button>`}).join('');
 
-  v.innerHTML=`<section class="hm-hero glass">
-      <img class="hm-logo" src="logo.svg" alt="" width="64" height="64">
+  v.innerHTML=`<div class="hm2"><section class="hm-hero glass">
+      ${profile?.photo_url?`<img class="hm-photo" src="${esc(profile.photo_url)}" alt="">`:'<img class="hm-logo" src="logo.svg" alt="" width="64" height="64">'}
       <div><p class="hm-date">${today}</p><h1>${hello}, ${first}</h1>
-      <p class="hm-sub">Welcome to the SA Media Empire workspace. Your channels are below. Open one to add videos, review drafts, keep its files and mark uploads.</p></div>
+      <div class="hm-sum" id="hm-sum"><span class="hint">Loading your day…</span></div></div>
     </section>
-    <div id="sys-home"></div>
-    <div id="ct-home"></div>
-    <div class="hm-stats">
-      <div class="glass hm-stat"><i class="ti ti-file-check"></i><b>${tot('draft')}</b><span>Waiting for approval</span></div>
-      <div class="glass hm-stat"><i class="ti ti-cloud-upload"></i><b>${tot('ready')}</b><span>Ready to upload</span></div>
-      <div class="glass hm-stat"><i class="ti ti-circle-check"></i><b>${week}</b><span>Uploaded in the last 7 days</span></div>
-    </div>
     ${rej.length?`<section class="glass hm-rej"><div class="hm-rej-head"><i class="ti ti-alert-triangle"></i><div><h2>Not approved, needs your changes</h2><p>Read the note, fix the video, then send it for review again. You can also delete it and add a new one.</p></div></div>
       ${rej.map(x=>{const r=notes[x.id];const extra=r?[r.audio_path?'voice note':'',r.image_paths?.length?'images':''].filter(Boolean).join(' and '):'';
         return `<div class="hm-rej-row"><div class="hm-rej-txt"><b>${esc(x.title)}</b><small>${esc(chName(x.channel_id))}${x.reviewed_at?' · '+new Date(x.reviewed_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):''}</small>
           ${r?.body?`<p>“${esc(r.body.length>220?r.body.slice(0,220)+'…':r.body)}”</p>`:''}${extra?`<p class="hint">Includes a ${extra}. Open the video to see it.</p>`:''}${!r?'<p class="hint">No note was left.</p>':''}</div>
           <div class="hm-rej-btns"><button class="btn btn-ghost btn-sm" onclick="hmOpenVideo('${x.channel_id}','${x.id}')"><i class="ti ti-eye"></i>Open</button><button class="btn btn-primary btn-sm" onclick="hmResend('${x.id}',this)"><i class="ti ti-send"></i>Send for review again</button></div></div>`}).join('')}
     </section>`:''}
-    <div class="hm-h"><h2>Your channels</h2><span class="hint">${channels.length} channel${channels.length===1?'':'s'}</span></div>
+    <div id="sys-home"></div>
+    <div id="ct-home"></div>
+    <div class="hm-h"><h2>Your channels</h2><span class="hm-nums"><span class="pill${tot('draft')?' sun':' grey'}"><i class="ti ti-file-check"></i>${tot('draft')} waiting for approval</span><span class="pill${tot('ready')?'':' grey'}"><i class="ti ti-cloud-upload"></i>${tot('ready')} ready to upload</span><span class="pill grey"><i class="ti ti-circle-check"></i>${week} uploaded in 7 days</span></span></div>
     ${channels.length?`<div class="hm-chs">${cards}</div>`:`<div class="glass card empty"><i class="ti ti-lock"></i><b>No channels assigned to you yet</b>Ask the owner to add you to the channels you work on.</div>`}
     <div class="hm-h"><h2>Your tools</h2></div>
     <div class="hm-tools">
@@ -73,7 +68,7 @@ async function renderHome(){
       <li><b>Draft</b><span>It waits there until it is checked.</span></li>
       <li><b>Approve</b><span>Approved videos move to To upload, in order.</span></li>
       <li><b>Upload</b><span>Publish it on YouTube, then press Mark uploaded.</span></li>
-    </ol></section>`;
+    </ol></section></div>`;
   if(typeof sysHome==='function')sysHome();
   if(typeof ctHome==='function')ctHome();
 }

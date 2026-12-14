@@ -2,7 +2,7 @@
 
 There is no Chat entry in the menu. The chat shows where the work is:
 - Owner: on each person's page (`#/system/<person id>`), and the Team room on his own page or through "Team chat" on the Task board.
-- Managers: the "Messages" card on Home, with a tab for the owner, the Team room and the other managers.
+- Managers: the "Messages" panel beside Home, with a tab for the owner and one for the Team room.
 - `#/chat` still opens the full page with the list of chats.
 
 ## What a message can be
@@ -13,7 +13,7 @@ There is no Chat entry in the menu. The chat shows where the work is:
 
 ## Who reads what
 - Team room: the owner and managers.
-- Private chat: only its two people. The owner cannot read a private chat between two managers.
+- Private chat: only between the owner and one manager, and only those two read it. Managers do not have private chats with each other; they talk in the Team room.
 - Files are in the private bucket `chat-files`, readable only by people who can read the message.
 
 ## Data
