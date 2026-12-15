@@ -36,3 +36,7 @@ revoke all on function public.profiles_guard_role() from public, anon, authentic
 create trigger profiles_guard_role
   before insert or update on public.profiles
   for each row execute function public.profiles_guard_role();
+
+-- 2026-12-15 (migration profiles_read_signed_in_only): the read policy applied to everyone, so team names and emails
+-- could be read with the public key and no login. Limited to signed-in users.
+alter policy "authenticated users can view profiles" on public.profiles to authenticated;
