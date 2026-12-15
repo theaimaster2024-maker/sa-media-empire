@@ -1,4 +1,4 @@
--- Library: shared asset collections (e.g. the RenderFit main 3D character clips) for the whole team.
+-- Library: shared asset collections (e.g. the Channel A main 3D character clips) for the whole team.
 create table if not exists public.library_collections (
   id uuid primary key default gen_random_uuid(),
   tab text not null default 'assets',
