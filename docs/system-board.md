@@ -49,3 +49,11 @@ A repeating item has `weekdays` (array, 0 = Sunday), `starts_from` and optional 
   "move just this one"). "Mark as done" is there for your own tasks; "Edit" is there for whoever may change the item.
   In the narrow week strip the tick lives in the details and in the Today list; the owner's grid keeps a one-press tick.
 - The sideways scroll position is kept across redraws, and on first draw today is scrolled into view (phones).
+
+## Laptop widths (15 Dec 2026)
+
+- The chat stays beside the person page and the managers' Home down to 1101px wide (it was 1281px); its width shrinks
+  with the window (`clamp(310px,27vw,410px)`). At 1100px and below it moves under the page.
+- Between 641px and 1400px the week grid uses narrower columns so the whole week fits a 1280px laptop without sideways
+  scrolling; other people's status circles and the meeting avatars are hidden there (the card icon still shows done or late).
+- The signed-in owner's own row in the grid has a taller minimum height and an always-visible add button.

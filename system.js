@@ -238,9 +238,9 @@ async function renderSystem(){
   const headRow='<div class="sy-corner"></div>'+days.map(d=>{const w=sysDow(d);
     return `<div class="sy-day${d===today?' today':''}${w===SYS_OFF_DAY?' off':''}"${d===today?' aria-current="date"':''}>${sysDayHead(d)}${w===SYS_OFF_DAY?'<em>Day off</em>':SYS_UPLOAD_DAYS.includes(w)?'<em class="up"><i class="ti ti-cloud-upload"></i>Upload</em>':''}</div>`}).join('');
   const lanes=SYS.people.map(p=>{const wk=sysProgress(p.id,days),first=esc((p.name||'').split(' ')[0]);
-    return `<a class="sy-who" href="#/system/${p.id}"><span class="sy-who-ring" style="--p:${wk.all?Math.round(wk.done/wk.all*100):0}">${sysAv(p)}</span><b>${first}</b><small>${wk.all?`${wk.done} of ${wk.all} done`:'No tasks'}</small></a>`+
+    return `<a class="sy-who${p.id===user.id?' mine':''}" href="#/system/${p.id}"><span class="sy-who-ring" style="--p:${wk.all?Math.round(wk.done/wk.all*100):0}">${sysAv(p)}</span><b>${first}</b><small>${wk.all?`${wk.done} of ${wk.all} done`:'No tasks'}</small></a>`+
     days.map(d=>{const w=sysDow(d),list=sysDayItems(p.id,d);
-      return `<div class="sy-cell${d===today?' today':''}${w===SYS_OFF_DAY?' off':''}">${list.map(it=>sysChip(it,p.id,d,{tick:p.id===user.id})).join('')}
+      return `<div class="sy-cell${p.id===user.id?' mine':''}${d===today?' today':''}${w===SYS_OFF_DAY?' off':''}">${list.map(it=>sysChip(it,p.id,d,{tick:p.id===user.id})).join('')}
         <button class="sy-add" aria-label="Add something for ${first} on ${SYS_DAYS[w]}" onclick="sysOpenItem(null,{people:['${p.id}'],on_date:'${d}'})"><i class="ti ti-plus"></i></button></div>`}).join('')}).join('');
   const keep=document.querySelector('#sys-board .sy-grid')?sysScrollGet(v):null;
 
