@@ -28,12 +28,13 @@ function upIsShort(c){return c?.format==='short'}
 const UP_KINDS={video:{n:'Video',i:'ti-movie'},post:{n:'Post',i:'ti-message-2'},poll:{n:'Poll',i:'ti-chart-bar'}};
 function upKind(x){return UP_KINDS[x?.kind]?x.kind:'video'}
 function upNoun(x){return UP_KINDS[upKind(x)].n.toLowerCase()}
+function upImages(x){return (x.image_urls&&x.image_urls.length?x.image_urls:(x.thumbnail_url&&upKind(x)!=='video'?[x.thumbnail_url]:[])).filter(Boolean)}
 function upPosterBox(x,c,badges=''){
   const k=upKind(x);
   if(k==='video'){const p=upPoster(x,c);return `<div class="up-poster">${p?`<img src="${esc(p)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<i class="ti ti-player-play-filled up-poster-ic"></i>${badges}</div>`}
-  const img=thumbSrc(x.thumbnail_url);
+  const imgs=upImages(x),img=thumbSrc(imgs[0]);
   const po=x.poll_options||[],inner=k==='poll'?`<b class="up-txt-q">${esc(x.title)}</b><ul class="up-poll">${po.slice(0,2).map(o=>`<li>${esc(o)}</li>`).join('')}${po.length>2?`<li class="more">+${po.length-2} more</li>`:''}</ul>`:`<p class="up-txt-p">${esc(x.description||x.title)}</p>`;
-  return `<div class="up-poster txt ${img?'has-img':''}">${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<div class="up-txt">${inner}</div><span class="up-kind"><i class="ti ${UP_KINDS[k].i}"></i>${UP_KINDS[k].n}</span>${badges}</div>`;
+  return `<div class="up-poster txt ${img?'has-img':''}">${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<div class="up-txt">${inner}</div><span class="up-kind"><i class="ti ${UP_KINDS[k].i}"></i>${UP_KINDS[k].n}</span>${imgs.length>1?`<span class="up-imgs"><i class="ti ti-photo"></i>${imgs.length}</span>`:''}${badges}</div>`;
 }
 async function upCopy(id,field){const v=UP.videos.find(x=>x.id===id);const text=v?.[field]||'';if(!text){toast('Nothing to copy');return}
   try{await navigator.clipboard.writeText(text)}catch{const t=document.createElement('textarea');t.value=text;document.body.append(t);t.select();document.execCommand('copy');t.remove()}
@@ -340,14 +341,14 @@ function upEditVideo(id){
 function upPostDetail(x){
   const c=UP.channels.find(k=>k.id===x.channel_id)||upChannel(),k=upKind(x),poll=k==='poll';
   const ready=x.status==='ready',draft=x.status==='draft',rej=x.status==='not_approved',yt=ytLink(x.youtube_url);
-  const pos=ready?upList('ready').findIndex(v=>v.id===x.id)+1:0,img=thumbSrc(x.thumbnail_url);
+  const pos=ready?upList('ready').findIndex(v=>v.id===x.id)+1:0,imgs=upImages(x),img=imgs.length?thumbSrc(imgs[0]):null;
   const state=draft?' — waiting for approval':rej?' — not approved':ready?` — number ${pos} in the queue`:` — posted ${x.uploaded_at?new Date(x.uploaded_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):''}`;
   const opts=poll?`<div class="up-block"><div class="up-label"><span>Options</span></div><ol class="up-poll-opts">${(x.poll_options||[]).map((o,i)=>`<li><span>${esc(o)}</span><button type="button" title="Copy" onclick="upCopyText(UP.videos.find(v=>v.id==='${x.id}').poll_options[${i}],'Option ${i+1} copied')"><i class="ti ti-copy"></i></button></li>`).join('')}</ol></div>`:'';
   dialog(`<div class="dlg-body up-detail">
     <header class="up-detail-head"><div><div class="up-detail-meta"><i class="ti ${UP_KINDS[k].i}"></i> ${UP_KINDS[k].n} · ${esc(c.name)}${state}</div><h2>${esc(x.title)}</h2></div><button class="icon-btn" data-close aria-label="Close"><i class="ti ti-x"></i></button></header>
     <div class="up-body ${img?'':'noimg'}">
-      ${img?`<div class="up-media"><div class="up-block"><div class="up-label"><span>Image</span><a href="${esc(thumbDownload(x.thumbnail_url,x.title+'.png'))}" target="_blank" rel="noopener noreferrer">Download</a></div>
-        <div class="up-frame"><img src="${esc(img)}" alt="" referrerpolicy="no-referrer"></div></div></div>`:''}
+      ${img?`<div class="up-media"><div class="up-block"><div class="up-label"><span>${imgs.length>1?`Images (${imgs.length})`:'Image'}</span></div>
+        <div class="up-gallery ${imgs.length>1?'multi':''}">${imgs.map((u,i)=>`<figure><img src="${esc(thumbSrc(u)||u)}" alt="Image ${i+1}" referrerpolicy="no-referrer" loading="lazy"><figcaption>${imgs.length>1?`<b>${i+1}</b>`:''}<a href="${esc(thumbDownload(u,`${x.title} ${i+1}.png`))}" target="_blank" rel="noopener noreferrer"><i class="ti ti-download"></i>Download</a></figcaption></figure>`).join('')}</div></div></div>`:''}
       <div class="up-text">
         ${poll?`<div class="up-block"><div class="up-label"><span>Question</span><button onclick="upCopy('${x.id}','title')"><i class="ti ti-copy"></i>Copy</button></div><div class="up-copybox">${esc(x.title)}</div></div>${opts}`:''}
         ${x.description||!poll?`<div class="up-block"><div class="up-label"><span>${poll?'Extra text':'Post text'}</span><button onclick="upCopy('${x.id}','description')"><i class="ti ti-copy"></i>Copy</button></div><div class="up-copybox desc">${x.description?esc(x.description):'<em>No text yet</em>'}</div></div>`:''}
@@ -364,39 +365,57 @@ function upEditPost(id,kind){
   const c=upChannel();if(!c){toast('Add a channel first');return}
   const x=id?UP.videos.find(v=>v.id===id):{};if(id&&!x)return;
   const ch=id?UP.channels.find(k=>k.id===x.channel_id)||c:c,poll=kind==='poll';
-  let img=x.thumbnail_url||'';
-  const opts=(x.poll_options&&x.poll_options.length?x.poll_options:['','']).slice(0,5);
+  let img=x.thumbnail_url||'',imgs=poll?[]:upImages(x).slice(0,10);
+  const opts=(x.poll_options&&x.poll_options.length?x.poll_options:['','']).slice(0,4);
   const optRow=(v,i)=>`<div class="up-opt"><input class="inp" name="opt" maxlength="65" placeholder="Option ${i+1}" value="${esc(v)}"><button type="button" class="icon-btn" aria-label="Remove option" onclick="upOptRemove(this)"><i class="ti ti-x"></i></button></div>`;
   dialog(`<form><h2>${id?'Edit':'New'} ${poll?'poll':'community post'}</h2><p class="dlg-sub">${esc(ch.name)} — it goes to Draft first and is published after the owner approves it.</p>
     ${poll?`<label class="fld"><span>Question</span><input class="inp" name="question" required maxlength="200" value="${esc(x.title||'')}"></label>
-    <div class="fld"><span>Options (2 to 5, up to 65 characters each)</span><div class="up-opts" id="up-opts">${opts.map(optRow).join('')}</div><button type="button" class="btn btn-ghost btn-sm" id="up-opt-add" style="justify-self:start"><i class="ti ti-plus"></i>Add option</button></div>
+    <div class="fld"><span>Options (2 to 4, up to 65 characters each)</span><div class="up-opts" id="up-opts">${opts.map(optRow).join('')}</div><button type="button" class="btn btn-ghost btn-sm" id="up-opt-add" style="justify-self:start"><i class="ti ti-plus"></i>Add option</button></div>
     <label class="fld"><span>Extra text (optional)</span><textarea class="inp" name="text" rows="3">${esc(x.description||'')}</textarea></label>`
     :`<label class="fld"><span>Post text</span><textarea class="inp" name="text" rows="8" required>${esc(x.description||'')}</textarea><span class="hint" id="p-count"></span></label>`}
-    <div class="fld"><span>Image (optional)</span><div class="up-thumb-pick"><div class="up-thumb-prev" id="pi-prev">${thumbSrc(img)?`<img src="${esc(thumbSrc(img))}" alt="" referrerpolicy="no-referrer">`:'<i class="ti ti-photo"></i>'}</div><div style="flex:1;min-width:0"><label class="btn btn-ghost btn-sm">Upload image<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden id="pi-file"></label><input class="inp" name="image_url" type="url" placeholder="or paste an image / Drive link" value="${esc(img)}" style="margin-top:8px"></div></div></div>
+    ${poll?'':`<div class="fld"><span>Images (optional, up to 10)</span><div class="up-imgpick" id="pi-list"></div>
+      <div class="up-imgpick-add"><label class="btn btn-ghost btn-sm"><i class="ti ti-upload"></i>Upload images<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden id="pi-files"></label><input class="inp" id="pi-link" type="url" placeholder="or paste an image / Drive link"><button type="button" class="btn btn-ghost btn-sm" id="pi-addlink">Add</button></div>
+      <span class="hint">JPG, PNG, GIF or WEBP, up to 16 MB each. Square (1:1) looks best on YouTube.</span></div>`}
+    ${poll?`<div class="fld"><span>Image (optional)</span><div class="up-thumb-pick"><div class="up-thumb-prev" id="pi-prev">${thumbSrc(img)?`<img src="${esc(thumbSrc(img))}" alt="" referrerpolicy="no-referrer">`:'<i class="ti ti-photo"></i>'}</div><div style="flex:1;min-width:0"><label class="btn btn-ghost btn-sm">Upload image<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden id="pi-file"></label><input class="inp" name="image_url" type="url" placeholder="or paste an image / Drive link" value="${esc(img)}" style="margin-top:8px"></div></div></div>`:''}
     <label class="fld"><span>Notes (optional)</span><input class="inp" name="notes" value="${esc(x.notes||'')}" placeholder="When to post it, anything the poster should know"></label>
     <p class="err" role="alert"></p><footer><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" type="submit">${id?'Save changes':'Add to Draft'}</button></footer></form>`,d=>{
     const f=d.querySelector('form'),err=d.querySelector('.err');
     if(!poll){const pc=d.querySelector('#p-count');const cnt=()=>{pc.textContent=`${[...f.text.value].length} characters`};f.text.oninput=cnt;cnt()}
     const add=d.querySelector('#up-opt-add');
-    if(add){const box=d.querySelector('#up-opts');const sync=()=>{add.hidden=box.children.length>=5;box.querySelectorAll('.up-opt button').forEach(b=>b.disabled=box.children.length<=2)};sync();
-      add.onclick=()=>{if(box.children.length>=5)return;box.insertAdjacentHTML('beforeend',optRow('',box.children.length));sync();box.lastElementChild.querySelector('input').focus()};
+    if(add){const box=d.querySelector('#up-opts');const sync=()=>{add.hidden=box.children.length>=4;box.querySelectorAll('.up-opt button').forEach(b=>b.disabled=box.children.length<=2)};sync();
+      add.onclick=()=>{if(box.children.length>=4)return;box.insertAdjacentHTML('beforeend',optRow('',box.children.length));sync();box.lastElementChild.querySelector('input').focus()};
       box.addEventListener('upopt',sync)}
+    const upImg=async im=>{const path=`${ch.id}/${Date.now()}-${Math.random().toString(36).slice(2,6)}-${im.name.replace(/[^\w.-]+/g,'_').slice(-60)}`;
+      const up=await sb.storage.from('upload-thumbnails').upload(path,im,{contentType:im.type,upsert:false});
+      if(up.error)throw up.error;return sb.storage.from('upload-thumbnails').getPublicUrl(path).data.publicUrl};
+    const list=d.querySelector('#pi-list');
+    const drawImgs=()=>{if(!list)return;list.innerHTML=imgs.map((u,i)=>`<figure><img src="${esc(thumbSrc(u)||u)}" alt="" referrerpolicy="no-referrer"><b>${i+1}</b><button type="button" aria-label="Remove image ${i+1}" data-i="${i}"><i class="ti ti-x"></i></button></figure>`).join('')||'<span class="hint">No images yet</span>';
+      list.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{imgs.splice(Number(b.dataset.i),1);drawImgs()})};
+    drawImgs();
+    const many=d.querySelector('#pi-files');
+    if(many)many.onchange=async()=>{const files=[...many.files];many.value='';if(!files.length)return;
+      if(imgs.length+files.length>10){err.textContent=`A post can have up to 10 images. You can add ${10-imgs.length} more.`;return}
+      const bad=files.find(f=>f.size>16*1024*1024);if(bad){err.textContent=`${bad.name} is over 16 MB.`;return}
+      for(const [i,f] of files.entries()){err.textContent=`Uploading image ${i+1} of ${files.length}…`;try{imgs.push(await upImg(f));drawImgs()}catch(e2){err.textContent=e2.message;return}}
+      err.textContent=''};
+    const addLink=d.querySelector('#pi-addlink');
+    if(addLink)addLink.onclick=()=>{const v=d.querySelector('#pi-link').value.trim();if(!v)return;if(!upHttps(v)){err.textContent='The image link must start with https://';return}if(imgs.length>=10){err.textContent='A post can have up to 10 images.';return}imgs.push(v);d.querySelector('#pi-link').value='';err.textContent='';drawImgs()};
     const file=d.querySelector('#pi-file');
-    file.onchange=async()=>{const im=file.files[0];if(!im)return;if(im.size>5*1024*1024){err.textContent='The image must be under 5 MB.';return}
+    if(file)file.onchange=async()=>{const im=file.files[0];if(!im)return;if(im.size>5*1024*1024){err.textContent='The image must be under 5 MB.';return}
       err.textContent='Uploading image…';const path=`${ch.id}/${Date.now()}-${im.name.replace(/[^\w.-]+/g,'_').slice(-60)}`;
       const up=await sb.storage.from('upload-thumbnails').upload(path,im,{contentType:im.type,upsert:false});
       if(up.error){err.textContent=up.error.message;return}
       img=sb.storage.from('upload-thumbnails').getPublicUrl(path).data.publicUrl;f.image_url.value=img;d.querySelector('#pi-prev').innerHTML=`<img src="${esc(img)}" alt="">`;err.textContent=''};
     f.onsubmit=async e=>{e.preventDefault();
-      const text=(f.text?.value||'').trim(),image=f.image_url.value.trim(),notes=f.notes.value.trim();
+      const text=(f.text?.value||'').trim(),image=(f.image_url?.value||'').trim(),notes=f.notes.value.trim();
       if(image&&!upHttps(image)){err.textContent='The image link must start with https://';return}
       let row;
       if(poll){const q=f.question.value.trim(),o=[...f.querySelectorAll('input[name=opt]')].map(i=>i.value.trim()).filter(Boolean);
         if(!q){err.textContent='Write the question.';return}if(o.length<2){err.textContent='A poll needs at least 2 options.';return}
         if(new Set(o.map(v=>v.toLowerCase())).size!==o.length){err.textContent='Two options are the same.';return}
-        row={kind:'poll',title:q,poll_options:o.slice(0,5),description:text||null,thumbnail_url:image||null,notes:notes||null,drive_url:null}}
+        row={kind:'poll',title:q,poll_options:o.slice(0,4),description:text||null,thumbnail_url:image||null,image_urls:null,notes:notes||null,drive_url:null}}
       else{if(!text){err.textContent='Write the post text.';return}
-        const first=text.split('\n').find(l=>l.trim())||text;row={kind:'post',title:[...first.trim()].slice(0,90).join('')+([...first.trim()].length>90?'…':''),description:text,thumbnail_url:image||null,notes:notes||null,poll_options:null,drive_url:null}}
+        const first=text.split('\n').find(l=>l.trim())||text;row={kind:'post',title:[...first.trim()].slice(0,90).join('')+([...first.trim()].length>90?'…':''),description:text,image_urls:imgs.length?imgs.slice(0,10):null,thumbnail_url:imgs[0]||null,notes:notes||null,poll_options:null,drive_url:null}}
       let r;if(id)r=await sb.from('upload_videos').update(row).eq('id',id).select('id');
       else{const max=Math.max(0,...UP.videos.filter(v=>v.channel_id===ch.id&&v.status==='draft').map(v=>v.position));r=await sb.from('upload_videos').insert({...row,status:'draft',channel_id:ch.id,position:max+1,created_by:user.id}).select('id')}
       if(r.error){err.textContent=r.error.message;return}upCloseDialogs();toast(id?'Changes saved':`${poll?'Poll':'Post'} added to Draft — waiting for approval`);UP.view=id?UP.view:'draft';renderUploads()};
