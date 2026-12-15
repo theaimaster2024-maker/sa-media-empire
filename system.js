@@ -98,7 +98,7 @@ function sysChip(it,uid,iso,{tick=false}={}){
   const mvTxt=mv?`moved from ${sysFmt(mv.from_date,{weekday:'short',day:'numeric',month:'short'})}`:'';
   const tip=[it.title,it.start_time?sysTime(it.start_time):'',chn,others.length?'with '+others.map(p=>(p.name||'').split(' ')[0]).join(', '):'',mvTxt,late?'Not done':done?'Done':''].filter(Boolean).join(', ');
   const more=[others.length?`<small>with ${others.map(first).join(', ')}</small>`:'',self?`<small>${esc(self)}</small>`:'',mvTxt?`<small><i class="ti ti-arrows-exchange"></i> ${mvTxt}</small>`:'',late?'<small class="sy-late">Not done</small>':''].join('');
-  return `<div class="sy-chip ${it.kind}${done?' done':''}${late?' late':''}">${mark}<button class="sy-chip-b" title="${esc(tip)}" onclick="sysOpen('${it.id}','${iso}','${uid}')"><span class="sy-top"><span class="sy-ic"><i class="ti ${done?'ti-check':late?'ti-alert-circle':sysIcon(it)}"></i></span><span class="sy-meta">${meta}</span>${mv?'<i class="ti ti-arrows-exchange sy-flag"></i>':''}${others.length?`<span class="sy-avs">${others.slice(0,2).map(p=>sysAv(p,'sy-av')).join('')}</span>`:''}</span><span class="sy-t">${esc(it.title)}</span>${more?`<span class="sy-more">${more}</span>`:''}</button></div>`;
+  return `<div class="sy-chip ${it.kind}${done?' done':''}${late?' late':''}"${sysCanMove(it)?` draggable="true" data-id="${it.id}" data-iso="${iso}" data-uid="${uid}"`:''}>${mark}<button class="sy-chip-b" title="${esc(tip)}" onclick="sysOpen('${it.id}','${iso}','${uid}')"><span class="sy-top"><span class="sy-ic"><i class="ti ${done?'ti-check':late?'ti-alert-circle':sysIcon(it)}"></i></span><span class="sy-meta">${meta}</span>${mv?'<i class="ti ti-arrows-exchange sy-flag"></i>':''}${others.length?`<span class="sy-avs">${others.slice(0,2).map(p=>sysAv(p,'sy-av')).join('')}</span>`:''}</span><span class="sy-t">${esc(it.title)}</span>${more?`<span class="sy-more">${more}</span>`:''}</button></div>`;
 }
 /* Day header pieces shared by the week grid and the week strip. */
 function sysDayHead(d){return `<span class="sy-dw">${SYS_DAYS[sysDow(d)].slice(0,3)}</span><b class="sy-dn">${Number(d.slice(8))}</b>`}
@@ -109,8 +109,8 @@ function sysOffSlim(days,ids){const last=days[days.length-1];return sysDow(last)
 function sysStrip(uid,days,today,tick){
   const slim=sysOffSlim(days,[uid]);
   return `<div class="sy-scroll"><div class="sy-strip${slim?' off-slim':''}">${days.map(d=>{const off=sysDow(d)===SYS_OFF_DAY,list=sysDayItems(uid,d);
-    return `<div class="sy-col${d===today?' today':''}${off?' off':''}"${d===today?' aria-current="date"':''}><div class="sy-col-h">${sysDayHead(d)}${sysDots(sysProgress(uid,[d]))}</div>
-      ${list.map(it=>sysChip(it,uid,d,{tick:tick&&d<=today})).join('')||(off?'<p class="sy-offnote">Day off</p>':'<p class="sy-none" aria-label="Nothing on this day"></p>')}</div>`}).join('')}</div></div>`;
+    return `<div class="sy-col${d===today?' today':''}${off?' off':''}" data-iso="${d}" data-uid="${uid}"${d===today?' aria-current="date"':''}><div class="sy-col-h">${sysDayHead(d)}${sysDots(sysProgress(uid,[d]))}</div>
+      ${list.map(it=>sysChip(it,uid,d,{tick:tick&&d<=today})).join('')||(off?'<p class="sy-offnote">Day off</p>':'<p class="sy-none" aria-label="Nothing on this day"></p>')}</div>`}).join('')}</div></div><p class="hint sy-draghint under"><i class="ti ti-hand-move"></i>Drag a card to another day to move it for this week only${isOwner()?'':'. Meetings and shared work stay where they are.'}</p>`;
 }
 /* Keep the sideways scroll position across a redraw; on first draw bring today into view. */
 function sysScrollGet(root){return root?[...root.querySelectorAll('.sy-scroll')].map(x=>x.scrollLeft):null}
@@ -165,24 +165,49 @@ function sysMoveBlock(it,iso){
     <div class="sy-move-row"><input class="inp" type="date" id="sy-mv-date" min="${todayISO()}" aria-label="New day"><button type="button" class="btn btn-ghost btn-sm" id="sy-mv"><i class="ti ti-calendar-share"></i>Move just this one</button>${mv?'<button type="button" class="btn btn-ghost btn-sm" id="sy-mv-back">Put it back</button>':''}</div>
     <p class="err" id="sy-mv-err" role="alert"></p></div>`;
 }
+/* Move one day's occurrence. Returns {error} or {msg}. Dropping it back on its usual day removes the move. */
+async function sysDoMove(it,iso,to){
+  const mv=sysMovedTo(it,iso),origin=mv?mv.from_date:iso;
+  if(!sysCanMove(it))return {error:it.kind==='meeting'?'Only the owner can move a meeting.':'Only the owner can move shared work.'};
+  if(!to)return {error:'Pick the new day.'};
+  if(to===iso)return {error:'That is the same day.'};
+  if(to<todayISO())return {error:'Pick today or a later day.'};
+  if(to!==origin&&sysOn(it,to))return {error:'It already falls on that day.'};
+  const res=to===origin?await sb.from('sys_moves').delete().eq('item_id',it.id).eq('from_date',origin)
+    :await sb.from('sys_moves').upsert({item_id:it.id,from_date:origin,to_date:to,moved_by:user.id},{onConflict:'item_id,from_date'});
+  if(res.error)return {error:res.error.message};
+  return {msg:to===origin?'Back on its usual day':`Moved to ${sysFmt(to,{weekday:'long',day:'numeric',month:'long'})}${it.on_date?'':', this week only'}`};
+}
 function sysMoveBind(d,it,iso){
   const go=d.querySelector('#sy-mv');if(!go)return;
   const err=d.querySelector('#sy-mv-err'),mv=sysMovedTo(it,iso),origin=mv?mv.from_date:iso;
   const finish=msg=>{d.close();toast(msg);sysRedraw();sysBadge()};
-  go.onclick=async()=>{const to=d.querySelector('#sy-mv-date').value;err.textContent='';
-    if(!to){err.textContent='Pick the new day.';return}
-    if(to===iso){err.textContent='That is the same day.';return}
-    if(to<todayISO()){err.textContent='Pick today or a later day.';return}
-    if(to!==origin&&sysOn(it,to)){err.textContent='It already falls on that day.';return}
-    go.disabled=true;
-    const res=to===origin?await sb.from('sys_moves').delete().eq('item_id',it.id).eq('from_date',origin)
-      :await sb.from('sys_moves').upsert({item_id:it.id,from_date:origin,to_date:to,moved_by:user.id},{onConflict:'item_id,from_date'});
-    if(res.error){err.textContent=res.error.message;go.disabled=false;return}
-    finish(to===origin?'Back on its usual day':`Moved to ${sysFmt(to,{weekday:'long',day:'numeric',month:'long'})}`)};
+  go.onclick=async()=>{err.textContent='';go.disabled=true;
+    const r=await sysDoMove(it,iso,d.querySelector('#sy-mv-date').value);
+    if(r.error){err.textContent=r.error;go.disabled=false;return}
+    finish(r.msg)};
   const back=d.querySelector('#sy-mv-back');
   if(back)back.onclick=async()=>{back.disabled=true;const {error}=await sb.from('sys_moves').delete().eq('item_id',it.id).eq('from_date',origin);
     if(error){err.textContent=error.message;back.disabled=false;return}finish('Back on its usual day')};
 }
+
+/* ── drag a card to another day: moves just that day's one ── */
+let SYS_DRAG=null;
+function sysDragEnd(){SYS_DRAG=null;document.querySelectorAll('.sy-drop,.sy-chip.dragging').forEach(x=>x.classList.remove('sy-drop','dragging'));document.body.classList.remove('sy-dragging')}
+function sysDropEl(e){
+  if(!SYS_DRAG||!e.target.closest)return null;const t=e.target.closest('.sy-cell,.sy-col');
+  return t&&t.dataset.uid===SYS_DRAG.uid&&t.dataset.iso&&t.dataset.iso!==SYS_DRAG.iso&&t.dataset.iso>=todayISO()?t:null;
+}
+document.addEventListener('dragstart',e=>{const c=e.target.closest?.('.sy-chip[draggable="true"]');if(!c)return;
+  SYS_DRAG={id:c.dataset.id,iso:c.dataset.iso,uid:c.dataset.uid};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',c.dataset.id);
+  setTimeout(()=>{c.classList.add('dragging');document.body.classList.add('sy-dragging')},0)});
+document.addEventListener('dragover',e=>{if(!SYS_DRAG)return;const t=sysDropEl(e);
+  document.querySelectorAll('.sy-drop').forEach(x=>{if(x!==t)x.classList.remove('sy-drop')});
+  if(!t)return;e.preventDefault();e.dataTransfer.dropEffect='move';t.classList.add('sy-drop')});
+document.addEventListener('drop',async e=>{if(!SYS_DRAG)return;const t=sysDropEl(e),d=SYS_DRAG;sysDragEnd();if(!t)return;e.preventDefault();
+  const it=SYS.items.find(x=>x.id===d.id);if(!it)return;
+  const r=await sysDoMove(it,d.iso,t.dataset.iso);toast(r.error||r.msg);if(!r.error){sysRedraw();sysBadge()}});
+document.addEventListener('dragend',sysDragEnd);
 
 /* ── the day's brief: shown once a day, the first time the app is opened ── */
 async function sysBrief(force){
@@ -240,7 +265,7 @@ async function renderSystem(){
   const lanes=SYS.people.map(p=>{const wk=sysProgress(p.id,days),first=esc((p.name||'').split(' ')[0]);
     return `<a class="sy-who${p.id===user.id?' mine':''}" href="#/system/${p.id}"><span class="sy-who-ring" style="--p:${wk.all?Math.round(wk.done/wk.all*100):0}">${sysAv(p)}</span><b>${first}</b><small>${wk.all?`${wk.done} of ${wk.all} done`:'No tasks'}</small></a>`+
     days.map(d=>{const w=sysDow(d),list=sysDayItems(p.id,d);
-      return `<div class="sy-cell${p.id===user.id?' mine':''}${d===today?' today':''}${w===SYS_OFF_DAY?' off':''}">${list.map(it=>sysChip(it,p.id,d,{tick:p.id===user.id})).join('')}
+      return `<div class="sy-cell${p.id===user.id?' mine':''}${d===today?' today':''}${w===SYS_OFF_DAY?' off':''}" data-iso="${d}" data-uid="${p.id}">${list.map(it=>sysChip(it,p.id,d,{tick:p.id===user.id})).join('')}
         <button class="sy-add" aria-label="Add something for ${first} on ${SYS_DAYS[w]}" onclick="sysOpenItem(null,{people:['${p.id}'],on_date:'${d}'})"><i class="ti ti-plus"></i></button></div>`}).join('')}).join('');
   const keep=document.querySelector('#sys-board .sy-grid')?sysScrollGet(v):null;
 
@@ -248,6 +273,7 @@ async function renderSystem(){
     <div class="row r-3">${people}</div>
     <section class="glass sy-week">
       <div class="sy-nav"><h2>${sysRange(SYS.week)}</h2>
+        <span class="hint sy-draghint"><i class="ti ti-hand-move"></i>Drag a card to another day to move it for this week only</span>
         <div class="legend sy-legend"><span class="meeting">Meeting</span><span class="upload">Upload</span><span class="task">Task</span></div>
         <button class="icon-btn" aria-label="Previous week" onclick="sysGo(-7)"><i class="ti ti-chevron-left"></i></button>
         <button class="btn btn-ghost btn-sm" onclick="sysGo(0)" ${thisWeek?'disabled':''}>This week</button>
