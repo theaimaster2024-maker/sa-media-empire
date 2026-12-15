@@ -24,6 +24,17 @@ function upList(status){const c=upChannel();if(!c)return [];const rows=UP.videos
   if(status==='not_approved')return rows.sort((a,b)=>String(b.reviewed_at).localeCompare(String(a.reviewed_at)));
   return rows.sort((a,b)=>String(b.uploaded_at).localeCompare(String(a.uploaded_at)))}
 function upIsShort(c){return c?.format==='short'}
+/* Items on the board: videos, community posts and polls. */
+const UP_KINDS={video:{n:'Video',i:'ti-movie'},post:{n:'Post',i:'ti-message-2'},poll:{n:'Poll',i:'ti-chart-bar'}};
+function upKind(x){return UP_KINDS[x?.kind]?x.kind:'video'}
+function upNoun(x){return UP_KINDS[upKind(x)].n.toLowerCase()}
+function upPosterBox(x,c,badges=''){
+  const k=upKind(x);
+  if(k==='video'){const p=upPoster(x,c);return `<div class="up-poster">${p?`<img src="${esc(p)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<i class="ti ti-player-play-filled up-poster-ic"></i>${badges}</div>`}
+  const img=thumbSrc(x.thumbnail_url);
+  const po=x.poll_options||[],inner=k==='poll'?`<b class="up-txt-q">${esc(x.title)}</b><ul class="up-poll">${po.slice(0,2).map(o=>`<li>${esc(o)}</li>`).join('')}${po.length>2?`<li class="more">+${po.length-2} more</li>`:''}</ul>`:`<p class="up-txt-p">${esc(x.description||x.title)}</p>`;
+  return `<div class="up-poster txt ${img?'has-img':''}">${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<div class="up-txt">${inner}</div><span class="up-kind"><i class="ti ${UP_KINDS[k].i}"></i>${UP_KINDS[k].n}</span>${badges}</div>`;
+}
 async function upCopy(id,field){const v=UP.videos.find(x=>x.id===id);const text=v?.[field]||'';if(!text){toast('Nothing to copy');return}
   try{await navigator.clipboard.writeText(text)}catch{const t=document.createElement('textarea');t.value=text;document.body.append(t);t.select();document.execCommand('copy');t.remove()}
   toast(field==='title'?'Title copied':'Description copied')}
@@ -48,7 +59,7 @@ function drawUploads(){
   const tabs=UP.channels.map(ch=>`<button class="up-tab ${ch.id===c?.id?'on':''}" onclick="upSelect('${ch.id}')">${ch.photo_url?`<img src="${esc(ch.photo_url)}" alt="">`:`<span class="up-dot" style="background:${esc(ch.color||'#0E7C74')}">${esc(ch.name[0]||'?')}</span>`}<span>${esc(ch.name)}</span><b>${count(ch.id,'ready')}</b>${count(ch.id,'draft')?`<b class="up-draftcount" title="Waiting for approval">${count(ch.id,'draft')}</b>`:''}</button>`).join('');
   if(!c){v.innerHTML=head('Video upload','Finished videos for each channel, in the order they go up.')+(isOwner()?`<div class="glass card empty"><i class="ti ti-brand-youtube"></i><b>No channels yet</b>Add a channel to start lining up videos.<div style="margin-top:14px"><button class="btn btn-primary" onclick="upEditChannel()"><i class="ti ti-plus"></i>Add channel</button></div></div>`:`<div class="glass card empty"><i class="ti ti-lock"></i><b>No channels assigned to you yet</b>Ask the owner to add you to the channels you work on.</div>`);return}
   const ready=upList('ready'),done=upList('uploaded'),drafts=upList('draft'),rejected=upList('not_approved'),short=upIsShort(c);
-  v.innerHTML=head('Video upload','Finished videos for each channel, in the order they go up.',`<button class="btn btn-ghost" onclick="renderUploads()"><i class="ti ti-refresh"></i>Refresh</button><button class="btn btn-primary" onclick="upEditVideo()"><i class="ti ti-plus"></i>Add video</button>`)+
+  v.innerHTML=head('Video upload','Finished videos for each channel, in the order they go up.',`<button class="btn btn-ghost" onclick="renderUploads()"><i class="ti ti-refresh"></i>Refresh</button><details class="menu up-add"><summary class="btn btn-primary"><i class="ti ti-plus"></i>Add<i class="ti ti-chevron-down"></i></summary><div class="menu-pop"><button onclick="upEditVideo()"><i class="ti ti-movie"></i>Video</button><button onclick="upEditPost(null,'post')"><i class="ti ti-message-2"></i>Community post</button><button onclick="upEditPost(null,'poll')"><i class="ti ti-chart-bar"></i>Poll</button></div></details>`)+
   `<div class="up-tabs">${tabs}${isOwner()?`<button class="up-tab add" onclick="upEditChannel()" title="Add channel"><i class="ti ti-plus"></i><span>Add channel</span></button>`:''}</div>
   <div class="up-bar">
     <div class="seg">${[['draft',`Draft (${drafts.length})`],['queue',`To upload (${ready.length})`],['history',`Uploaded (${done.length})`],['rejected',`Not approved (${rejected.length})`],['assets',`Assets${caCount(c.id)!=null?` (${caCount(c.id)})`:''}`]].map(([k,l])=>`<button class="${UP.view===k?'on':''}" onclick="UP.view='${k}';drawUploads()">${l}</button>`).join('')}</div>
@@ -68,9 +79,9 @@ function upBody(c,{ready,done,drafts,rejected}){
   return done.length?`<div class="${cls}">${done.map(x=>upHistoryRow(x,c)).join('')}</div>`:'<div class="glass card empty"><i class="ti ti-history"></i><b>Nothing uploaded yet</b>Videos you mark as uploaded show up here.</div>';
 }
 function upDraftCard(x,c){
-  const poster=upPoster(x,c),short=upIsShort(c),noThumb=!short&&!thumbSrc(x.thumbnail_url);
-  return `<article class="glass up-tile ${short?'short':''}" tabindex="0" role="button" aria-label="Open ${esc(x.title)}" onclick="upDetail('${x.id}')" onkeydown="if(event.key==='Enter')upDetail('${x.id}')">
-    <div class="up-poster">${poster?`<img src="${esc(poster)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<i class="ti ti-player-play-filled up-poster-ic"></i><span class="up-flag">Needs approval</span>${noThumb?'<span class="up-warn">No thumbnail yet</span>':''}</div>
+  const short=upIsShort(c),noThumb=upKind(x)==='video'&&!short&&!thumbSrc(x.thumbnail_url);
+  return `<article class="glass up-tile up-k-${upKind(x)} ${short?'short':''}" tabindex="0" role="button" aria-label="Open ${esc(x.title)}" onclick="upDetail('${x.id}')" onkeydown="if(event.key==='Enter')upDetail('${x.id}')">
+    ${upPosterBox(x,c,`<span class="up-flag">Needs approval</span>${noThumb?'<span class="up-warn">No thumbnail yet</span>':''}`)}
     <div class="up-tile-body"><h3>${esc(x.title)}</h3>${upCC(x)}
       <div class="up-tile-foot" onclick="event.stopPropagation()">
         ${upCanApprove()?`<button class="btn btn-primary btn-sm" onclick="upApprove('${x.id}')"><i class="ti ti-check"></i>Approve</button>
@@ -83,9 +94,8 @@ function upReviewNote(id){
   return `<div class="up-review-note"><i class="ti ti-message-exclamation"></i><span>${r.body?esc(r.body.length>140?r.body.slice(0,140)+'…':r.body):''}${extra?`<em>${r.body?' + ':''}${extra}, open to see</em>`:''}</span></div>`;
 }
 function upRejectedCard(x,c){
-  const poster=upPoster(x,c);
-  return `<article class="glass up-tile ${upIsShort(c)?'short':''} done" tabindex="0" role="button" aria-label="Open ${esc(x.title)}" onclick="upDetail('${x.id}')" onkeydown="if(event.key==='Enter')upDetail('${x.id}')">
-    <div class="up-poster">${poster?`<img src="${esc(poster)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<i class="ti ti-player-play-filled up-poster-ic"></i><span class="up-warn">Not approved</span></div>
+  return `<article class="glass up-tile up-k-${upKind(x)} ${upIsShort(c)?'short':''} done" tabindex="0" role="button" aria-label="Open ${esc(x.title)}" onclick="upDetail('${x.id}')" onkeydown="if(event.key==='Enter')upDetail('${x.id}')">
+    ${upPosterBox(x,c,'<span class="up-warn">Not approved</span>')}
     <div class="up-tile-body"><h3>${esc(x.title)}</h3>${upCC(x)}${x.reviewed_at?`<small>Not approved ${new Date(x.reviewed_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</small>`:''}
       ${upReviewNote(x.id)}
       <div class="up-tile-foot" onclick="event.stopPropagation()">
@@ -101,9 +111,9 @@ async function upSetStatus(id,patch,msg,view){
 async function upApprove(id){
   if(!upCanApprove())return toast('Only the owner can approve videos');
   const v=UP.videos.find(x=>x.id===id),ch=UP.channels.find(k=>k.id===v?.channel_id);
-  if(v&&ch&&!upIsShort(ch)&&!thumbSrc(v.thumbnail_url)&&!await confirmDialog('Approve without a thumbnail?','This video has no thumbnail yet. You can add it later from Edit.','Approve anyway',false))return;
+  if(v&&ch&&upKind(v)==='video'&&!upIsShort(ch)&&!thumbSrc(v.thumbnail_url)&&!await confirmDialog('Approve without a thumbnail?','This video has no thumbnail yet. You can add it later from Edit.','Approve anyway',false))return;
   const max=Math.max(0,...UP.videos.filter(v=>v.status==='ready'&&v.channel_id===UP.videos.find(x=>x.id===id)?.channel_id).map(v=>v.position));
-  return upSetStatus(id,{status:'ready',position:max+1,reviewed_by:user.id,reviewed_at:new Date().toISOString()},'Approved — moved to To upload');
+  return upSetStatus(id,{status:'ready',position:max+1,reviewed_by:user.id,reviewed_at:new Date().toISOString()},`Approved — the ${upNoun(v)} moved to To upload`);
 }
 
 
@@ -207,25 +217,25 @@ function upPoster(x,c){
   const d=driveInfo(x.drive_url);return d?.drive&&!d.folder?`https://drive.google.com/thumbnail?id=${d.id}&sz=w640`:null;
 }
 function upCard(x,i,c){
-  const first=i===0,short=c.format==='short',poster=upPoster(x,c),noThumb=!short&&!thumbSrc(x.thumbnail_url);
-  return `<article class="glass up-tile ${first?'first':''} ${short?'short':''}" data-id="${x.id}" tabindex="0" role="button" aria-label="Open ${esc(x.title)}" onclick="upDetail('${x.id}')" onkeydown="if(event.key==='Enter')upDetail('${x.id}')">
-    <div class="up-poster">${poster?`<img src="${esc(poster)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<i class="ti ti-player-play-filled up-poster-ic"></i>
-      <span class="up-badge">${i+1}</span>${first?'<span class="up-flag">Next to upload</span>':''}${noThumb?'<span class="up-warn">No thumbnail yet</span>':''}</div>
+  const first=i===0,short=c.format==='short',noThumb=upKind(x)==='video'&&!short&&!thumbSrc(x.thumbnail_url),vid=upKind(x)==='video';
+  return `<article class="glass up-tile up-k-${upKind(x)} ${first?'first':''} ${short?'short':''}" data-id="${x.id}" tabindex="0" role="button" aria-label="Open ${esc(x.title)}" onclick="upDetail('${x.id}')" onkeydown="if(event.key==='Enter')upDetail('${x.id}')">
+    ${upPosterBox(x,c,`<span class="up-badge">${i+1}</span>${first?`<span class="up-flag">Next ${vid?'to upload':'to post'}</span>`:''}${noThumb?'<span class="up-warn">No thumbnail yet</span>':''}`)}
     <div class="up-tile-body"><h3>${esc(x.title)}</h3>${upCC(x)}
       <div class="up-tile-foot" onclick="event.stopPropagation()"><span class="up-grip" title="Drag to change the order"><i class="ti ti-grip-vertical"></i></span>
-        <button class="btn btn-primary btn-sm" onclick="upMarkUploaded('${x.id}')"><i class="ti ti-check"></i>Mark uploaded</button>
+        <button class="btn btn-primary btn-sm" onclick="upMarkUploaded('${x.id}')"><i class="ti ti-check"></i>${vid?'Mark uploaded':'Mark posted'}</button>
         <details class="menu"><summary class="icon-btn" aria-label="Options"><i class="ti ti-dots"></i></summary><div class="menu-pop"><button onclick="upDetail('${x.id}')">Open details</button><button onclick="upEditVideo('${x.id}')">Edit</button><button onclick="upMove('${x.id}',-1)">Move earlier</button><button onclick="upMove('${x.id}',1)">Move later</button><button class="danger" onclick="upDeleteVideo('${x.id}')">Delete</button></div></details></div></div></article>`;
 }
 function upHistoryRow(x,c){
-  const poster=upPoster(x,c),yt=ytLink(x.youtube_url);
-  return `<article class="glass up-tile done ${c.format==='short'?'short':''}" tabindex="0" role="button" aria-label="Open ${esc(x.title)}" onclick="upDetail('${x.id}')" onkeydown="if(event.key==='Enter')upDetail('${x.id}')">
-    <div class="up-poster">${poster?`<img src="${esc(poster)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<i class="ti ti-player-play-filled up-poster-ic"></i><span class="up-badge ok"><i class="ti ti-check"></i></span></div>
-    <div class="up-tile-body"><h3>${esc(x.title)}</h3>${upCC(x)}<small>Uploaded ${x.uploaded_at?new Date(x.uploaded_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):''}</small>
-      <div class="up-tile-foot" onclick="event.stopPropagation()">${yt?`<a class="btn btn-ghost btn-sm" href="${esc(yt)}" target="_blank" rel="noopener noreferrer"><i class="ti ti-brand-youtube"></i>Watch</a>`:'<span></span>'}
+  const yt=ytLink(x.youtube_url),vid=upKind(x)==='video';
+  return `<article class="glass up-tile up-k-${upKind(x)} done ${c.format==='short'?'short':''}" tabindex="0" role="button" aria-label="Open ${esc(x.title)}" onclick="upDetail('${x.id}')" onkeydown="if(event.key==='Enter')upDetail('${x.id}')">
+    ${upPosterBox(x,c,'<span class="up-badge ok"><i class="ti ti-check"></i></span>')}
+    <div class="up-tile-body"><h3>${esc(x.title)}</h3>${upCC(x)}<small>${vid?'Uploaded':'Posted'} ${x.uploaded_at?new Date(x.uploaded_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):''}</small>
+      <div class="up-tile-foot" onclick="event.stopPropagation()">${yt?`<a class="btn btn-ghost btn-sm" href="${esc(yt)}" target="_blank" rel="noopener noreferrer"><i class="ti ti-brand-youtube"></i>${vid?'Watch':'Open'}</a>`:'<span></span>'}
         <details class="menu"><summary class="icon-btn" aria-label="Options"><i class="ti ti-dots"></i></summary><div class="menu-pop"><button onclick="upDetail('${x.id}')">Open details</button><button onclick="upEditVideo('${x.id}')">Edit</button><button onclick="upBackToQueue('${x.id}')">Put back in queue</button><button class="danger" onclick="upDeleteVideo('${x.id}')">Delete</button></div></details></div></div></article>`;
 }
 function upDetail(id){
   const x=UP.videos.find(v=>v.id===id);if(!x)return;
+  if(upKind(x)!=='video')return upPostDetail(x);
   const c=UP.channels.find(k=>k.id===x.channel_id)||upChannel(),short=c.format==='short',ready=x.status==='ready',draft=x.status==='draft',rej=x.status==='not_approved';
   const d=driveInfo(x.drive_url),pv=drivePreview(d),ts=short?null:thumbSrc(x.thumbnail_url),yt=ytLink(x.youtube_url);
   const pos=ready?upList('ready').findIndex(v=>v.id===id)+1:0;
@@ -274,9 +284,10 @@ function upBindDrag(){
 /* ── video actions ── */
 function upMarkUploaded(id){
   const x=UP.videos.find(v=>v.id===id);if(!x)return;
-  dialog(`<form><h2>Mark as uploaded</h2><p class="dlg-sub">${esc(x.title)}</p>
-    <label class="fld"><span>YouTube link (optional)</span><input class="inp" name="yt" type="url" placeholder="https://youtu.be/…" value="${esc(x.youtube_url||'')}"><span class="hint">Paste the published video link so it’s easy to find later.</span></label>
-    <p class="err" role="alert"></p><footer><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" type="submit"><i class="ti ti-check"></i>Mark uploaded</button></footer></form>`,d=>{
+  const vid=upKind(x)==='video';
+  dialog(`<form><h2>${vid?'Mark as uploaded':'Mark as posted'}</h2><p class="dlg-sub">${esc(x.title)}</p>
+    <label class="fld"><span>YouTube link (optional)</span><input class="inp" name="yt" type="url" placeholder="${vid?'https://youtu.be/…':'https://www.youtube.com/post/…'}" value="${esc(x.youtube_url||'')}"><span class="hint">Paste the published ${vid?'video':upNoun(x)} link so it’s easy to find later.</span></label>
+    <p class="err" role="alert"></p><footer><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" type="submit"><i class="ti ti-check"></i>${vid?'Mark uploaded':'Mark posted'}</button></footer></form>`,d=>{
     d.querySelector('form').onsubmit=async e=>{e.preventDefault();const raw=d.querySelector('[name=yt]').value.trim(),yt=raw?ytLink(raw):null,err=d.querySelector('.err');
       if(raw&&!yt){err.textContent='That doesn’t look like a YouTube link.';return}
       const r=await sb.from('upload_videos').update({status:'uploaded',uploaded_at:new Date().toISOString(),uploaded_by:user.id,youtube_url:yt}).eq('id',id).select('id');
@@ -290,12 +301,13 @@ async function upBackToQueue(id){
 }
 async function upDeleteVideo(id){
   const x=UP.videos.find(v=>v.id===id);if(!x)return;
-  if(!await confirmDialog('Delete this video entry?',`“${esc(x.title)}” is removed from the board. The file in Google Drive is not touched.`,'Delete entry'))return;
+  if(!await confirmDialog(`Delete this ${upNoun(x)}?`,`“${esc(x.title)}” is removed from the board.${upKind(x)==='video'?' The file in Google Drive is not touched.':''}`,'Delete'))return;
   const r=await sb.from('upload_videos').delete().eq('id',id);if(r.error){toast(r.error.message);return}upCloseDialogs();toast('Entry deleted');renderUploads();
 }
 function upEditVideo(id){
   const c=upChannel();if(!c){toast('Add a channel first');return}
   const x=id?UP.videos.find(v=>v.id===id):{};if(id&&!x)return;
+  if(id&&upKind(x)!=='video')return upEditPost(id,upKind(x));
   const ch=id?UP.channels.find(k=>k.id===x.channel_id)||c:c,short=ch.format==='short';
   let thumbUrl=x.thumbnail_url||'';
   dialog(`<form><h2>${id?'Edit video':'Add video'}</h2><p class="dlg-sub">${esc(ch.name)} — ${short?'Shorts need a video, title and description.':'video, thumbnail, title and description.'}</p>
@@ -323,6 +335,74 @@ function upEditVideo(id){
       if(r.error){err.textContent=r.error.message;return}upCloseDialogs();toast(id?'Changes saved':'Added to Draft — waiting for approval');UP.view=id?UP.view:'draft';renderUploads()};
   });
 }
+
+/* ── community posts and polls ── */
+function upPostDetail(x){
+  const c=UP.channels.find(k=>k.id===x.channel_id)||upChannel(),k=upKind(x),poll=k==='poll';
+  const ready=x.status==='ready',draft=x.status==='draft',rej=x.status==='not_approved',yt=ytLink(x.youtube_url);
+  const pos=ready?upList('ready').findIndex(v=>v.id===x.id)+1:0,img=thumbSrc(x.thumbnail_url);
+  const state=draft?' — waiting for approval':rej?' — not approved':ready?` — number ${pos} in the queue`:` — posted ${x.uploaded_at?new Date(x.uploaded_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):''}`;
+  const opts=poll?`<div class="up-block"><div class="up-label"><span>Options</span></div><ol class="up-poll-opts">${(x.poll_options||[]).map((o,i)=>`<li><span>${esc(o)}</span><button type="button" title="Copy" onclick="upCopyText(UP.videos.find(v=>v.id==='${x.id}').poll_options[${i}],'Option ${i+1} copied')"><i class="ti ti-copy"></i></button></li>`).join('')}</ol></div>`:'';
+  dialog(`<div class="dlg-body up-detail">
+    <header class="up-detail-head"><div><div class="up-detail-meta"><i class="ti ${UP_KINDS[k].i}"></i> ${UP_KINDS[k].n} · ${esc(c.name)}${state}</div><h2>${esc(x.title)}</h2></div><button class="icon-btn" data-close aria-label="Close"><i class="ti ti-x"></i></button></header>
+    <div class="up-body ${img?'':'noimg'}">
+      ${img?`<div class="up-media"><div class="up-block"><div class="up-label"><span>Image</span><a href="${esc(thumbDownload(x.thumbnail_url,x.title+'.png'))}" target="_blank" rel="noopener noreferrer">Download</a></div>
+        <div class="up-frame"><img src="${esc(img)}" alt="" referrerpolicy="no-referrer"></div></div></div>`:''}
+      <div class="up-text">
+        ${poll?`<div class="up-block"><div class="up-label"><span>Question</span><button onclick="upCopy('${x.id}','title')"><i class="ti ti-copy"></i>Copy</button></div><div class="up-copybox">${esc(x.title)}</div></div>${opts}`:''}
+        ${x.description||!poll?`<div class="up-block"><div class="up-label"><span>${poll?'Extra text':'Post text'}</span><button onclick="upCopy('${x.id}','description')"><i class="ti ti-copy"></i>Copy</button></div><div class="up-copybox desc">${x.description?esc(x.description):'<em>No text yet</em>'}</div></div>`:''}
+        ${x.notes?`<div class="up-block"><div class="up-label"><span>Notes</span></div><div class="up-note">${esc(x.notes)}</div></div>`:''}
+      </div>
+    </div>
+    <section class="up-cmts"><h3>Comments <small id="up-cmt-count"></small></h3><div id="up-cmt-list"><div class="spin" style="margin:12px auto"></div></div><div id="up-cmt-compose"></div><p class="err" id="up-cmt-err" role="alert"></p><button type="button" class="btn btn-primary btn-sm" id="up-cmt-send"><i class="ti ti-send"></i>Post comment</button></section>
+    <footer>${yt?`<a class="btn btn-ghost" href="${esc(yt)}" target="_blank" rel="noopener noreferrer" style="margin-right:auto"><i class="ti ti-brand-youtube"></i>Open on YouTube</a>`:''}<button class="btn btn-ghost" onclick="upEditPost('${x.id}','${k}')"><i class="ti ti-pencil"></i>Edit</button>${draft?(upCanApprove()?`<button class="btn btn-ghost" onclick="upReject('${x.id}')"><i class="ti ti-x"></i>Not approve</button><button class="btn btn-primary" onclick="upApprove('${x.id}')"><i class="ti ti-check"></i>Approve</button>`:`<span class="up-waiting"><i class="ti ti-clock"></i>Waiting for the owner's approval</span>`):rej?`<button class="btn btn-ghost" onclick="upDeleteVideo('${x.id}')"><i class="ti ti-trash"></i>Delete</button><button class="btn btn-primary" onclick="upBackToDraft('${x.id}')"><i class="ti ti-send"></i>Send for review again</button>`:ready?`<button class="btn btn-primary" onclick="upMarkUploaded('${x.id}')"><i class="ti ti-check"></i>Mark posted</button>`:`<button class="btn btn-ghost" onclick="upBackToQueue('${x.id}')">Put back in queue</button>`}</footer></div>`,dl=>{
+    dl.classList.add('wide');dl.addEventListener('click',e=>{if(e.target===dl)dl.close()});upInitComments(dl,x.id);
+  });
+}
+async function upCopyText(text,msg){try{await navigator.clipboard.writeText(text)}catch{const t=document.createElement('textarea');t.value=text;document.body.append(t);t.select();document.execCommand('copy');t.remove()}toast(msg||'Copied')}
+function upEditPost(id,kind){
+  const c=upChannel();if(!c){toast('Add a channel first');return}
+  const x=id?UP.videos.find(v=>v.id===id):{};if(id&&!x)return;
+  const ch=id?UP.channels.find(k=>k.id===x.channel_id)||c:c,poll=kind==='poll';
+  let img=x.thumbnail_url||'';
+  const opts=(x.poll_options&&x.poll_options.length?x.poll_options:['','']).slice(0,5);
+  const optRow=(v,i)=>`<div class="up-opt"><input class="inp" name="opt" maxlength="65" placeholder="Option ${i+1}" value="${esc(v)}"><button type="button" class="icon-btn" aria-label="Remove option" onclick="upOptRemove(this)"><i class="ti ti-x"></i></button></div>`;
+  dialog(`<form><h2>${id?'Edit':'New'} ${poll?'poll':'community post'}</h2><p class="dlg-sub">${esc(ch.name)} — it goes to Draft first and is published after the owner approves it.</p>
+    ${poll?`<label class="fld"><span>Question</span><input class="inp" name="question" required maxlength="200" value="${esc(x.title||'')}"></label>
+    <div class="fld"><span>Options (2 to 5, up to 65 characters each)</span><div class="up-opts" id="up-opts">${opts.map(optRow).join('')}</div><button type="button" class="btn btn-ghost btn-sm" id="up-opt-add" style="justify-self:start"><i class="ti ti-plus"></i>Add option</button></div>
+    <label class="fld"><span>Extra text (optional)</span><textarea class="inp" name="text" rows="3">${esc(x.description||'')}</textarea></label>`
+    :`<label class="fld"><span>Post text</span><textarea class="inp" name="text" rows="8" required>${esc(x.description||'')}</textarea><span class="hint" id="p-count"></span></label>`}
+    <div class="fld"><span>Image (optional)</span><div class="up-thumb-pick"><div class="up-thumb-prev" id="pi-prev">${thumbSrc(img)?`<img src="${esc(thumbSrc(img))}" alt="" referrerpolicy="no-referrer">`:'<i class="ti ti-photo"></i>'}</div><div style="flex:1;min-width:0"><label class="btn btn-ghost btn-sm">Upload image<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden id="pi-file"></label><input class="inp" name="image_url" type="url" placeholder="or paste an image / Drive link" value="${esc(img)}" style="margin-top:8px"></div></div></div>
+    <label class="fld"><span>Notes (optional)</span><input class="inp" name="notes" value="${esc(x.notes||'')}" placeholder="When to post it, anything the poster should know"></label>
+    <p class="err" role="alert"></p><footer><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" type="submit">${id?'Save changes':'Add to Draft'}</button></footer></form>`,d=>{
+    const f=d.querySelector('form'),err=d.querySelector('.err');
+    if(!poll){const pc=d.querySelector('#p-count');const cnt=()=>{pc.textContent=`${[...f.text.value].length} characters`};f.text.oninput=cnt;cnt()}
+    const add=d.querySelector('#up-opt-add');
+    if(add){const box=d.querySelector('#up-opts');const sync=()=>{add.hidden=box.children.length>=5;box.querySelectorAll('.up-opt button').forEach(b=>b.disabled=box.children.length<=2)};sync();
+      add.onclick=()=>{if(box.children.length>=5)return;box.insertAdjacentHTML('beforeend',optRow('',box.children.length));sync();box.lastElementChild.querySelector('input').focus()};
+      box.addEventListener('upopt',sync)}
+    const file=d.querySelector('#pi-file');
+    file.onchange=async()=>{const im=file.files[0];if(!im)return;if(im.size>5*1024*1024){err.textContent='The image must be under 5 MB.';return}
+      err.textContent='Uploading image…';const path=`${ch.id}/${Date.now()}-${im.name.replace(/[^\w.-]+/g,'_').slice(-60)}`;
+      const up=await sb.storage.from('upload-thumbnails').upload(path,im,{contentType:im.type,upsert:false});
+      if(up.error){err.textContent=up.error.message;return}
+      img=sb.storage.from('upload-thumbnails').getPublicUrl(path).data.publicUrl;f.image_url.value=img;d.querySelector('#pi-prev').innerHTML=`<img src="${esc(img)}" alt="">`;err.textContent=''};
+    f.onsubmit=async e=>{e.preventDefault();
+      const text=(f.text?.value||'').trim(),image=f.image_url.value.trim(),notes=f.notes.value.trim();
+      if(image&&!upHttps(image)){err.textContent='The image link must start with https://';return}
+      let row;
+      if(poll){const q=f.question.value.trim(),o=[...f.querySelectorAll('input[name=opt]')].map(i=>i.value.trim()).filter(Boolean);
+        if(!q){err.textContent='Write the question.';return}if(o.length<2){err.textContent='A poll needs at least 2 options.';return}
+        if(new Set(o.map(v=>v.toLowerCase())).size!==o.length){err.textContent='Two options are the same.';return}
+        row={kind:'poll',title:q,poll_options:o.slice(0,5),description:text||null,thumbnail_url:image||null,notes:notes||null,drive_url:null}}
+      else{if(!text){err.textContent='Write the post text.';return}
+        const first=text.split('\n').find(l=>l.trim())||text;row={kind:'post',title:[...first.trim()].slice(0,90).join('')+([...first.trim()].length>90?'…':''),description:text,thumbnail_url:image||null,notes:notes||null,poll_options:null,drive_url:null}}
+      let r;if(id)r=await sb.from('upload_videos').update(row).eq('id',id).select('id');
+      else{const max=Math.max(0,...UP.videos.filter(v=>v.channel_id===ch.id&&v.status==='draft').map(v=>v.position));r=await sb.from('upload_videos').insert({...row,status:'draft',channel_id:ch.id,position:max+1,created_by:user.id}).select('id')}
+      if(r.error){err.textContent=r.error.message;return}upCloseDialogs();toast(id?'Changes saved':`${poll?'Poll':'Post'} added to Draft — waiting for approval`);UP.view=id?UP.view:'draft';renderUploads()};
+  });
+}
+function upOptRemove(btn){const box=btn.closest('.up-opts');if(box.children.length<=2)return;btn.closest('.up-opt').remove();box.querySelectorAll('input[name=opt]').forEach((i,n)=>i.placeholder=`Option ${n+1}`);box.dispatchEvent(new Event('upopt'))}
 
 /* ── channel tabs ── */
 function upTeamLabel(c){

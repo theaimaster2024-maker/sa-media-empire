@@ -1137,3 +1137,23 @@ button.sy-tick:hover{color:var(--teal)}
 .ct-fab .nav-badge{margin:0 -6px 0 0}
 .chat-min>.ct-fab{display:inline-flex}
 @media (max-width:640px){.ct-fab{right:14px;bottom:14px;height:48px}}
+
+/* community posts and polls on the upload board */
+.up-add{position:relative}.up-add>summary{list-style:none;cursor:pointer}.up-add>summary::-webkit-details-marker{display:none}
+.up-add .menu-pop button{display:flex;align-items:center;gap:8px}
+.up-poster.txt{background:linear-gradient(150deg,#F4FAF8,#E4EFEC);place-items:stretch;color:var(--ink)}
+.up-tile.short .up-poster.txt,.up-tile.up-k-post .up-poster,.up-tile.up-k-poll .up-poster{aspect-ratio:16/10}
+.up-poster.txt.has-img>img{opacity:.22;filter:saturate(.8)}
+.up-txt{position:relative;padding:46px 16px 14px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.up-txt-p{margin:0;font-size:13.5px;line-height:1.45;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.up-txt-q{font-size:14px;line-height:1.35}
+.up-poll{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.up-poll li{font-size:12.5px;padding:5px 10px;border-radius:9px;border:1px solid rgba(21,48,46,.14);background:rgba(255,255,255,.75);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.up-kind{position:absolute;right:10px;top:10px;display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:99px;background:var(--ink);color:#fff;font-size:11.5px;font-weight:700}
+.up-poll-opts{margin:0;padding:0 0 0 2px;list-style:none;display:grid;gap:6px;counter-reset:o}
+.up-poll-opts li{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;border:1px solid var(--hair);background:rgba(255,255,255,.7);counter-increment:o}
+.up-poll-opts li::before{content:counter(o);font-weight:800;color:var(--teal);width:16px}
+.up-poll-opts li span{flex:1}.up-poll-opts li button{all:unset;cursor:pointer;color:var(--ink-3)}
+.up-opts{display:grid;gap:6px;margin:4px 0 8px}.up-opt{display:flex;gap:6px;align-items:center}.up-opt .inp{flex:1}
+.up-poll li.more{border:0;background:none;color:var(--ink-3);padding:0 4px}
+.up-body.noimg{display:block}.up-body.noimg .up-text{max-width:none}

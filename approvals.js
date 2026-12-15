@@ -6,7 +6,7 @@ function upCanApprove(){return isOwner()}
 
 async function apLoad(){
   const [v,c,p]=await Promise.all([
-    sb.from('upload_videos').select('id,channel_id,title,thumbnail_url,drive_url,created_by,created_at').eq('status','draft').order('created_at',{ascending:false}),
+    sb.from('upload_videos').select('id,channel_id,kind,title,thumbnail_url,drive_url,created_by,created_at').eq('status','draft').order('created_at',{ascending:false}),
     sb.from('upload_channels').select('id,name,format,photo_url,color'),
     sb.from('profiles').select('id,name')
   ]);
@@ -34,12 +34,12 @@ async function apInbox(){
   $('#ap-inbox')?.remove();
   if(!rows.length)return;
   const box=document.createElement('section');box.id='ap-inbox';box.className='glass ap-inbox';
-  box.innerHTML=`<div class="ap-head"><span class="ap-bell"><i class="ti ti-bell-ringing"></i><b>${rows.length}</b></span><div><h2>Waiting for your approval</h2><p>Your managers added ${rows.length} video${rows.length>1?'s':''} to Draft. Approve to send ${rows.length>1?'them':'it'} to the upload queue.</p></div><a class="btn btn-ghost btn-sm" href="#/uploads">Open Video upload</a></div>
-  <div class="ap-list">${rows.slice(0,8).map(x=>{const c=AP.chans[x.channel_id]||{},short=c.format==='short';
-    const t=(!short&&typeof thumbSrc==='function'&&thumbSrc(x.thumbnail_url))||(typeof driveInfo==='function'&&(d=>d?.drive&&!d.folder?`https://drive.google.com/thumbnail?id=${d.id}&sz=w400`:null)(driveInfo(x.drive_url)));
+  box.innerHTML=`<div class="ap-head"><span class="ap-bell"><i class="ti ti-bell-ringing"></i><b>${rows.length}</b></span><div><h2>Waiting for your approval</h2><p>Your managers added ${rows.length} item${rows.length>1?'s':''} to Draft. Approve to send ${rows.length>1?'them':'it'} to the upload queue.</p></div><a class="btn btn-ghost btn-sm" href="#/uploads">Open Video upload</a></div>
+  <div class="ap-list">${rows.slice(0,8).map(x=>{const c=AP.chans[x.channel_id]||{},kind=x.kind||'video',short=kind==='video'&&c.format==='short';
+    const t=((!short||kind!=='video')&&typeof thumbSrc==='function'&&thumbSrc(x.thumbnail_url))||(typeof driveInfo==='function'&&(d=>d?.drive&&!d.folder?`https://drive.google.com/thumbnail?id=${d.id}&sz=w400`:null)(driveInfo(x.drive_url)));
     return `<div class="ap-row" data-id="${x.id}">
-      <div class="ap-thumb ${short?'short':''}">${t?`<img src="${esc(t)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<i class="ti ti-player-play-filled"></i></div>
-      <div class="ap-txt"><b>${esc(x.title)}</b><small>${esc(c.name||'Channel')} · added by ${esc((AP.names[x.created_by]||'someone').split(' ')[0])} · ${apAgo(x.created_at)}${!short&&!x.thumbnail_url?' · <em>no thumbnail yet</em>':''}</small></div>
+      <div class="ap-thumb ${short?'short':''}">${t?`<img src="${esc(t)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<i class="ti ${kind==='poll'?'ti-chart-bar':kind==='post'?'ti-message-2':'ti-player-play-filled'}"></i></div>
+      <div class="ap-txt"><b>${kind!=='video'?`<span class="pill">${kind==='poll'?'Poll':'Post'}</span> `:''}${esc(x.title)}</b><small>${esc(c.name||'Channel')} · added by ${esc((AP.names[x.created_by]||'someone').split(' ')[0])} · ${apAgo(x.created_at)}${kind==='video'&&!short&&!x.thumbnail_url?' · <em>no thumbnail yet</em>':''}</small></div>
       <div class="ap-btns"><button class="btn btn-ghost btn-sm" onclick="apReview('${x.id}')"><i class="ti ti-eye"></i>Review</button><button class="btn btn-primary btn-sm" onclick="apApprove('${x.id}',this)"><i class="ti ti-check"></i>Approve</button></div>
     </div>`}).join('')}${rows.length>8?`<a class="ap-more" href="#/uploads">and ${rows.length-8} more on the Video upload board</a>`:''}</div>`;
   anchor.after(box);
@@ -52,7 +52,7 @@ function apReview(id){
 async function apApprove(id,btn){
   const x=AP.rows.find(r=>r.id===id);if(!x)return;
   const c=AP.chans[x.channel_id]||{};
-  if(c.format!=='short'&&!x.thumbnail_url&&!await confirmDialog('Approve without a thumbnail?','This video has no thumbnail yet. It can be added later from Edit.','Approve anyway',false))return;
+  if((x.kind||'video')==='video'&&c.format!=='short'&&!x.thumbnail_url&&!await confirmDialog('Approve without a thumbnail?','This video has no thumbnail yet. It can be added later from Edit.','Approve anyway',false))return;
   if(btn)btn.disabled=true;
   const {data:last}=await sb.from('upload_videos').select('position').eq('channel_id',x.channel_id).eq('status','ready').order('position',{ascending:false}).limit(1);
   const r=await sb.from('upload_videos').update({status:'ready',position:(last?.[0]?.position||0)+1,reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq('id',id);
