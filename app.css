@@ -1060,6 +1060,15 @@ button.sy-tick:hover{color:var(--teal)}
 .sy-who.mine b::after{content:" (you)";font-weight:600;color:var(--ink-3);font-size:11.5px}
 .ct-form .inp::placeholder{white-space:nowrap}
 
+/* channel logo beside the channel name */
+.sy-ch{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;vertical-align:middle}
+.sy-ch em{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sy-chl{flex:none;display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;object-fit:cover;background:#fff;border:1px solid rgba(21,48,46,.14);box-sizing:border-box;color:#fff;font-size:9px;font-weight:800;font-style:normal;line-height:1}
+.sy-meta{align-items:center}
+.sy-today .sy-chl,.sb-row .sy-chl,.sp-row .sy-chl{width:18px;height:18px}
+.sd-head small .sy-chl{width:18px;height:18px}
+.sd-head small .sy-ch em{font-style:normal;color:var(--teal-deep)}
+
 /* The whole week stays on screen: the calendar tightens to the room it is given (zoom and side panels included). */
 @container cal (max-width:1100px){
   .sy-grid{grid-template-columns:100px repeat(7,minmax(92px,1fr));min-width:744px}
@@ -1079,6 +1088,7 @@ button.sy-tick:hover{color:var(--teal)}
   .off-slim .sy-day.off em{display:none}
 }
 @container cal (min-width:500px) and (max-width:760px){
+  .sy-strip .sy-ch em{display:none}
   .sy-strip{grid-template-columns:repeat(7,minmax(0,1fr));min-width:0;gap:4px}
   .sy-strip.off-slim{grid-template-columns:repeat(6,minmax(0,1fr)) 36px;min-width:0}
   .sy-col{padding:10px 2px 4px;border-radius:14px}

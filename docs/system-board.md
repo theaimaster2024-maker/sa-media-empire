@@ -67,3 +67,9 @@ A repeating item has `weekdays` (array, 0 = Sunday), `starts_from` and optional 
   day's occurrence, the same as "Move just this one" (`sys_moves`); dropping it back on its usual day removes the move.
 - Who can drag what follows `sysCanMove`: the owner anything, a manager only a task or upload that is theirs alone.
   Past days are not drop targets. Touch screens keep using "Move just this one" in the details.
+
+## Channel logos (15 Dec 2026)
+
+- A card for a channel shows the channel's small round logo beside its name (`upload_channels.photo_url`; a channel with
+  no photo shows its first letter on its colour). The same tag is used in the Today list, the details, the day's brief
+  and the running-work list. In the tight week strip only the logo is shown.

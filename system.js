@@ -42,6 +42,10 @@ function sysDayItems(uid,iso){return SYS.items.filter(it=>it.people.includes(uid
 function sysPerson(id){return SYS.people.find(x=>x.id===id)}
 function sysName(id){const p=sysPerson(id);return p?(p.name||'').split(' ')[0]:''}
 function sysChName(id){return SYS.channels.find(c=>c.id===id)?.name||''}
+/* A channel's small round logo (its photo, or its first letter on its colour), and logo plus name. */
+function sysChLogo(id){const c=SYS.channels.find(x=>x.id===id);if(!c)return '';
+  return c.photo_url?`<img class="sy-chl" src="${esc(c.photo_url)}" alt="">`:`<span class="sy-chl" style="background:${esc(c.color||'#0E7C74')}">${esc((c.name||'?')[0])}</span>`}
+function sysChTag(id){const n=sysChName(id);return n?`<span class="sy-ch">${sysChLogo(id)}<em>${esc(n)}</em></span>`:''}
 function sysProgress(uid,days){let all=0,done=0;days.forEach(d=>sysDayItems(uid,d).forEach(it=>{if(it.kind==='meeting')return;all++;if(sysIsDone(it,uid,d))done++}));return {all,done}}
 /* Left to do: today's unticked tasks, and unticked tasks from earlier days of this week (late). */
 function sysLeft(uid,today){const mon=sysMonday(today);let now=0,late=0;
@@ -63,7 +67,7 @@ async function sysLoad(mon){
     sb.from('sys_notices').select('*').order('pinned',{ascending:false}).order('created_at',{ascending:false}).limit(60),
     sb.from('sys_notice_reads').select('notice_id,user_id,read_at,hidden,task_id'),
     sb.from('profiles').select('id,name,role,photo_url').in('role',['owner','manager']),
-    sb.from('upload_channels').select('id,name').order('position'),
+    sb.from('upload_channels').select('id,name,color,photo_url').order('position'),
     sb.from('sys_moves').select('item_id,from_date,to_date,moved_by')
   ]);
   const bad=[it,dn,nt,rd].find(r=>r.error);if(bad)throw bad.error;
@@ -94,7 +98,7 @@ function sysChip(it,uid,iso,{tick=false}={}){
   const mark=meeting?''
     :tick?`<button class="sy-mark sy-tick" aria-pressed="${done}" aria-label="${done?'Mark as not done':'Mark as done'}: ${esc(it.title)}" onclick="sysToggle('${it.id}','${iso}',${done},this)"><i class="ti ${done?'ti-circle-check-filled':'ti-circle'}"></i></button>`
     :`<span class="sy-mark" title="${done?'Done':'Not done yet'}"><i class="ti ${done?'ti-circle-check-filled':'ti-circle'}"></i></span>`;
-  const meta=`${it.start_time?`<b>${sysTime(it.start_time)}</b>`:''}${chn?`<em>${esc(chn)}</em>`:''}`||`<span>${SYS_KIND[it.kind]?.t||'Task'}</span>`;
+  const meta=`${it.start_time?`<b>${sysTime(it.start_time)}</b>`:''}${sysChTag(it.channel_id)}`||`<span>${SYS_KIND[it.kind]?.t||'Task'}</span>`;
   const mvTxt=mv?`moved from ${sysFmt(mv.from_date,{weekday:'short',day:'numeric',month:'short'})}`:'';
   const tip=[it.title,it.start_time?sysTime(it.start_time):'',chn,others.length?'with '+others.map(p=>(p.name||'').split(' ')[0]).join(', '):'',mvTxt,late?'Not done':done?'Done':''].filter(Boolean).join(', ');
   const more=[others.length?`<small>with ${others.map(first).join(', ')}</small>`:'',self?`<small>${esc(self)}</small>`:'',mvTxt?`<small><i class="ti ti-arrows-exchange"></i> ${mvTxt}</small>`:'',late?'<small class="sy-late">Not done</small>':''].join('');
@@ -136,7 +140,7 @@ function sysOpen(id,iso,uid){
   const dur=it.duration_min?(it.duration_min%60?`${it.duration_min} min`:`${it.duration_min/60} h`):'';
   const day=iso||it.on_date,row=(icon,label,val)=>val?`<div class="sd-row"><i class="ti ${icon}"></i><small>${label}</small><div>${val}</div></div>`:'';
   dialog(`<div class="dlg-body sy-dlg ${it.kind}${late?' late':''}">
-    <div class="sd-head"><span class="sy-ic"><i class="ti ${sysIcon(it)}"></i></span><div><small>${SYS_KIND[it.kind].t}${chn?` for ${esc(chn)}`:''}</small><h2>${esc(it.title)}</h2></div></div>
+    <div class="sd-head"><span class="sy-ic"><i class="ti ${sysIcon(it)}"></i></span><div><small>${SYS_KIND[it.kind].t}${chn?` for ${sysChTag(it.channel_id)}`:''}</small><h2>${esc(it.title)}</h2></div></div>
     <div class="sd-rows">
       ${row('ti-calendar-event','Day',day?`<b>${sysFmt(day,{weekday:'long',day:'numeric',month:'long'})}</b>${mv?`<span class="hint"> moved from ${sysFmt(mv.from_date,{weekday:'long',day:'numeric',month:'long'})}</span>`:''}`:'')}
       ${row('ti-clock','Time',it.start_time?`<b>${sysTime(it.start_time)}</b>${dur?`<span class="hint"> for ${dur}</span>`:''}`:'')}
@@ -223,7 +227,7 @@ async function sysBrief(force){
   localStorage.setItem(key,today);
   if(!force&&!list.length&&!late.length&&!team.some(t=>t.td.all||t.left.late))return;
   const row=(it,d)=>`<div class="sb-row ${it.kind}"><span class="sy-mark"><i class="ti ${it.kind==='meeting'?'ti-users':it.kind==='upload'?'ti-cloud-upload':sysIsDone(it,me,d||today)?'ti-circle-check-filled':'ti-circle'}"></i></span>
-    <span>${it.start_time?`<b>${sysTime(it.start_time)}</b> `:''}${sysChName(it.channel_id)?`<em>${esc(sysChName(it.channel_id))}</em> `:''}${esc(it.title)}${d?` <small>${sysFmt(d,{weekday:'long'})}</small>`:''}</span></div>`;
+    <span>${it.start_time?`<b>${sysTime(it.start_time)}</b> `:''}${sysChTag(it.channel_id)} ${esc(it.title)}${d?` <small>${sysFmt(d,{weekday:'long'})}</small>`:''}</span></div>`;
   const line=[tasks.length?`${tasks.length} task${tasks.length===1?'':'s'}`:'',meets.length?`${meets.length} meeting${meets.length===1?'':'s'}`:''].filter(Boolean).join(' and ');
   const canAsk=window.Notification&&Notification.permission==='default';
   dialog(`<div class="dlg-body sy-brief"><p class="hm-date">${sysFmt(today,{weekday:'long',day:'numeric',month:'long'})}</p>
@@ -324,7 +328,7 @@ async function renderPerson(id){
   const tasks=running.filter(it=>it.kind!=='meeting'),meets=running.filter(it=>it.kind==='meeting');
   const chans=me?[]:SYS.channels.filter(c=>SYS.members.includes(c.id));
   const row=it=>`<button class="sp-row" onclick="sysOpenItem('${it.id}')"><span class="sy-ic ${it.kind}"><i class="ti ${sysIcon(it)}"></i></span>
-      <span class="sp-row-t"><b>${sysChName(it.channel_id)?`<em>${esc(sysChName(it.channel_id))}</em> `:''}${esc(it.title)}</b>
+      <span class="sp-row-t"><b>${sysChTag(it.channel_id)} ${esc(it.title)}</b>
       <small>${esc(it.on_date?sysFmt(it.on_date,{weekday:'long',day:'numeric',month:'long'}):sysEvery(it))}${it.start_time?', '+sysTime(it.start_time):''}${it.on_date?'':it.starts_from&&it.starts_from>today?` · starts ${sysFmt(it.starts_from,{day:'numeric',month:'short'})}`:''}${it.ends_on&&!it.on_date?` · until ${sysFmt(it.ends_on,{day:'numeric',month:'short'})}`:''}${it.kind==='meeting'?` · with ${esc(it.people.filter(x=>x!==id).map(sysName).filter(Boolean).join(', ')||'nobody else')}`:''}${it.created_by===id&&!me?` · added by ${first}`:''}</small></span>
       <i class="ti ti-pencil"></i></button>`;
   const notices=SYS.notices.filter(nt=>nt.to_ids.includes(id)||(!nt.to_ids.length&&!me));
