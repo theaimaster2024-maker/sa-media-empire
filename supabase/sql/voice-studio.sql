@@ -67,11 +67,11 @@ create policy voice_audio_team_read on storage.objects for select to authenticat
 -- Channel voices (from the channel playbooks). All default to Eleven v4.
 insert into public.voice_presets (name, channel, voice_id, voice_name, model_id, stability, similarity_boost, style, speed, note, position)
 select * from (values
-  ('OddlyTold narrator', 'OddlyTold', 'gH9XUvPoLVtz76DeRle8', 'Asher - Conversational, Warm and Natural', 'eleven_v4', 0.53, 0.53, 0.0, 1.0, 'Animal Shorts. Hook starts with "Three animals that..."', 1),
-  ('Jack (English podcast)', 'English Learning', 'gH9XUvPoLVtz76DeRle8', 'Asher - Conversational, Warm and Natural', 'eleven_v4', 0.5, 0.75, 0.0, 1.0, 'Jack & Lisa episodes, male host', 2),
-  ('Lisa (English podcast)', 'English Learning', 'cuTixVvCOWFxeH3oGE9m', 'Clara', 'eleven_v4', 0.5, 0.75, 0.0, 1.0, 'Jack & Lisa episodes, female host', 3),
-  ('DailyRep narrator', 'DailyRep', 'tMvyQtpCVQ0DkixuYm6J', 'Asher', 'eleven_v4', 0.5, 0.75, 0.0, 1.0, 'Never speed up the voice', 4),
-  ('RenderFit intro', 'RenderFit', 'tMvyQtpCVQ0DkixuYm6J', 'Asher', 'eleven_v4', 0.6, 0.75, 0.0, 0.88, 'Short, slow, premium intro lines', 5)
+  ('Channel E narrator', 'Channel E', 'gH9XUvPoLVtz76DeRle8', 'Asher - Conversational, Warm and Natural', 'eleven_v4', 0.53, 0.53, 0.0, 1.0, 'Animal Shorts. Hook starts with "Three animals that..."', 1),
+  ('Jack (English podcast)', 'English Learning', 'gH9XUvPoLVtz76DeRle8', 'Asher - Conversational, Warm and Natural', 'eleven_v4', 0.5, 0.75, 0.0, 1.0, 'Channel F episodes, male host', 2),
+  ('Lisa (English podcast)', 'English Learning', 'cuTixVvCOWFxeH3oGE9m', 'Clara', 'eleven_v4', 0.5, 0.75, 0.0, 1.0, 'Channel F episodes, female host', 3),
+  ('Channel B narrator', 'Channel B', 'tMvyQtpCVQ0DkixuYm6J', 'Asher', 'eleven_v4', 0.5, 0.75, 0.0, 1.0, 'Never speed up the voice', 4),
+  ('Channel A intro', 'Channel A', 'tMvyQtpCVQ0DkixuYm6J', 'Asher', 'eleven_v4', 0.6, 0.75, 0.0, 0.88, 'Short, slow, premium intro lines', 5)
 ) v(name, channel, voice_id, voice_name, model_id, stability, similarity_boost, style, speed, note, position)
 where not exists (select 1 from public.voice_presets);
 

@@ -533,7 +533,7 @@ textarea.inp.v-text-s{min-height:110px}
 .v-tabb{white-space:nowrap}
 @media (max-width:640px){.v-tabs{display:flex;flex-wrap:nowrap}.v-tabb{flex:1;justify-content:center;padding:0 8px;font-size:13.5px;gap:5px}}
 
-/* Hisab: use the whole screen, RenderFit tab, pasted-image preview, pop-out window */
+/* Hisab: use the whole screen, own-channel tab, pasted-image preview, pop-out window */
 body.pg-hisab .main{max-width:none}
 body.pg-hisab .hisab-grid{grid-template-columns:minmax(0,1fr) var(--chatw,minmax(380px,.7fr))}
 @media (min-width:1700px){body.pg-hisab .hisab-grid{grid-template-columns:minmax(0,1fr) var(--chatw,minmax(480px,.8fr))}}

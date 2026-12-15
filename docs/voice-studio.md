@@ -4,7 +4,7 @@ The **Voice & Audio** page (`#/voice`) makes voiceovers, background music and so
 
 ## How it works
 
-- Pick a channel voice (OddlyTold, Jack and Lisa, DailyRep, RenderFit) or choose **Any voice ID** and paste an ElevenLabs voice ID.
+- Pick a channel voice (Channel E, Jack and Lisa, Channel B, Channel A) or choose **Any voice ID** and paste an ElevenLabs voice ID.
 - The model is **Eleven v4** by default. v3, Multilingual v2, Turbo v2.5 and Flash v2.5 are also available.
 - Stability, similarity, style, speed and speaker boost come from the preset and can be changed for each take.
 - Each generated MP3 is saved in History for the whole team: play it, download it, reuse its text and settings, or delete it.

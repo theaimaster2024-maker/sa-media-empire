@@ -263,8 +263,8 @@ function voicePresetDlg(id,fromEditor){
   const src=fromEditor?{...(p||{}),voice_id:cur?.voice_id||p?.voice_id||'',voice_name:cur?.voice_name||p?.voice_name||'',model_id:V.model,stability:V.set.stability,similarity_boost:V.set.similarity_boost,style:V.set.style,speed:V.set.speed,speaker_boost:V.set.use_speaker_boost}:(p||{model_id:'eleven_v4',stability:.5,similarity_boost:.75,style:0,speed:1,speaker_boost:true});
   dialog(`<form><h2>${p?'Edit voice':'Add channel voice'}</h2><p class="dlg-sub">${fromEditor?'Saves the current voice, model and settings.':'A voice the team can pick with one click.'}</p>
     <div class="grid2">
-      <label class="fld"><span>Name</span><input class="inp" name="name" required value="${esc(src.name||'')}" placeholder="OddlyTold narrator"></label>
-      <label class="fld"><span>Channel</span><input class="inp" name="channel" value="${esc(src.channel||'')}" placeholder="OddlyTold"></label>
+      <label class="fld"><span>Name</span><input class="inp" name="name" required value="${esc(src.name||'')}" placeholder="Channel narrator"></label>
+      <label class="fld"><span>Channel</span><input class="inp" name="channel" value="${esc(src.channel||'')}" placeholder="Channel"></label>
       <label class="fld"><span>Voice ID</span><input class="inp" name="voice_id" required value="${esc(src.voice_id||'')}"></label>
       <label class="fld"><span>Voice name</span><input class="inp" name="voice_name" value="${esc(src.voice_name||'')}" placeholder="Asher"></label>
       <label class="fld"><span>Model</span><select class="inp" name="model_id">${VOICE_MODELS.map(m=>`<option value="${m.id}" ${m.id===src.model_id?'selected':''}>${m.name}</option>`).join('')}</select></label>
@@ -323,7 +323,7 @@ function audioMusicHtml(){
       <textarea class="inp v-text v-text-s" placeholder="e.g. Calm curious documentary underscore, soft piano and plucked strings, 90 BPM, no vocals" oninput="V.music.prompt=this.value">${esc(M.prompt)}</textarea>
       <div class="grid2 v-opts">
         <label class="v-sl"><span>Length <b id="m-len">${audioFmtSec(M.seconds)}</b></span><input type="range" min="10" max="300" step="5" value="${M.seconds}" oninput="V.music.seconds=+this.value;$('#m-len').textContent=audioFmtSec(this.value)"></label>
-        <label class="fld"><span>Name (optional)</span><input class="inp" value="${esc(M.label)}" placeholder="OddlyTold bed" oninput="V.music.label=this.value"></label>
+        <label class="fld"><span>Name (optional)</span><input class="inp" value="${esc(M.label)}" placeholder="Soft music bed" oninput="V.music.label=this.value"></label>
       </div>
       <label class="v-chk"><input type="checkbox" ${M.instrumental?'checked':''} onchange="V.music.instrumental=this.checked"> Instrumental only (no singing) — best under a voiceover</label>
     </div>
