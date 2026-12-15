@@ -37,3 +37,15 @@ A repeating item has `weekdays` (array, 0 = Sunday), `starts_from` and optional 
 - **Move just one day.** Open a task from a day and use "Only <day>: Move just this one". That day's occurrence shows on the
   new day with a "moved from" label; the weekly pattern is untouched. "Put it back" undoes it. The owner can move anything.
   A manager can move a task or upload that is theirs alone, not a meeting and not shared work. Stored in `sys_moves`.
+
+## Calendar look (15 Dec 2026)
+
+- **Week grid (owner) and week strip (everyone)** share one day header (short day name, large numeral, today in a teal
+  circle) and one event card. The day off gets a slim column when nothing is on it.
+- **Event card.** One icon, a short meta line (time or channel) and a one-line title. The icon comes from the kind
+  (meeting, upload) and, for tasks, from words in the title (`SYS_ICONS` in `system.js`: post, poll, video, report…).
+  A late task turns rose; a done task shows a check.
+- **Details on press.** Pressing a card opens its details for everyone (day, time, repeat, who, status, note, link,
+  "move just this one"). "Mark as done" is there for your own tasks; "Edit" is there for whoever may change the item.
+  In the narrow week strip the tick lives in the details and in the Today list; the owner's grid keeps a one-press tick.
+- The sideways scroll position is kept across redraws, and on first draw today is scrolled into view (phones).

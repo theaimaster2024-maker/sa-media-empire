@@ -78,17 +78,45 @@ function sysRedraw(){
 }
 
 /* ── one item on a day ── */
+/* An icon for an item: by kind, and for tasks by what the title is about. */
+const SYS_ICONS=[[/পোল|poll/i,'ti-chart-bar'],[/কমিউনিটি|community|পোস্ট|post/i,'ti-message-circle'],[/থাম্বনেইল|thumbnail|টাইটেল|title|অনুমোদন|approv/i,'ti-rosette-discount-check'],
+  [/রিপোর্ট|report/i,'ti-report-analytics'],[/বিশ্লেষণ|analy|হিট|ফ্লপ/i,'ti-chart-line'],[/টপিক|topic|আইডিয়া|idea|প্রস্তাব|propos/i,'ti-bulb'],[/সিস্টেম|system/i,'ti-settings-automation'],[/ভিডিও|video/i,'ti-movie']];
+function sysIcon(it){
+  if(it.kind==='meeting')return it.people.length>2?'ti-users-group':'ti-users';
+  if(it.kind==='upload')return 'ti-cloud-upload';
+  return (SYS_ICONS.find(([re])=>re.test(it.title||''))||[,'ti-checkbox'])[1];
+}
 function sysChip(it,uid,iso,{tick=false}={}){
   const meeting=it.kind==='meeting',done=!meeting&&sysIsDone(it,uid,iso);
-  const withWho=it.people.filter(x=>x!==uid).map(sysName).filter(Boolean);
-  const extra=meeting&&withWho.length?'with '+withWho.join(', '):'',chn=sysChName(it.channel_id);
-  const late=!meeting&&!done&&iso<todayISO(),mv=sysMovedTo(it,iso);
+  const others=meeting?it.people.filter(x=>x!==uid).map(sysPerson).filter(Boolean):[],chn=sysChName(it.channel_id);
+  const late=!meeting&&!done&&iso<todayISO(),mv=sysMovedTo(it,iso),first=p=>esc((p.name||'').split(' ')[0]);
   const self=it.created_by&&sysPerson(it.created_by)?.role==='manager'&&isOwner()?`added by ${sysName(it.created_by)}`:'';
-  const mark=meeting?`<span class="sy-mark"><i class="ti ti-users"></i></span>`
+  const mark=meeting?''
     :tick?`<button class="sy-mark sy-tick" aria-pressed="${done}" aria-label="${done?'Mark as not done':'Mark as done'}: ${esc(it.title)}" onclick="sysToggle('${it.id}','${iso}',${done},this)"><i class="ti ${done?'ti-circle-check-filled':'ti-circle'}"></i></button>`
-    :`<span class="sy-mark" title="${done?'Done':'Not done yet'}"><i class="ti ${done?'ti-circle-check-filled':it.kind==='upload'?'ti-cloud-upload':'ti-circle'}"></i></span>`;
-  return `<div class="sy-chip ${it.kind}${done?' done':''}${late?' late':''}">${mark}<button class="sy-chip-b" onclick="sysOpen('${it.id}','${iso}')">${chn?`<em>${esc(chn)}</em>`:''}${it.start_time?`<b>${sysTime(it.start_time)}</b>`:''}<span>${esc(it.title)}</span>${extra?`<small>${esc(extra)}</small>`:''}${self?`<small>${esc(self)}</small>`:''}${mv?`<small><i class="ti ti-arrows-exchange"></i> moved from ${sysFmt(mv.from_date,{weekday:'short',day:'numeric',month:'short'})}</small>`:''}${late?'<small class="sy-late">Not done</small>':''}</button></div>`;
+    :`<span class="sy-mark" title="${done?'Done':'Not done yet'}"><i class="ti ${done?'ti-circle-check-filled':'ti-circle'}"></i></span>`;
+  const meta=`${it.start_time?`<b>${sysTime(it.start_time)}</b>`:''}${chn?`<em>${esc(chn)}</em>`:''}`||`<span>${SYS_KIND[it.kind]?.t||'Task'}</span>`;
+  const mvTxt=mv?`moved from ${sysFmt(mv.from_date,{weekday:'short',day:'numeric',month:'short'})}`:'';
+  const tip=[it.title,it.start_time?sysTime(it.start_time):'',chn,others.length?'with '+others.map(p=>(p.name||'').split(' ')[0]).join(', '):'',mvTxt,late?'Not done':done?'Done':''].filter(Boolean).join(', ');
+  const more=[others.length?`<small>with ${others.map(first).join(', ')}</small>`:'',self?`<small>${esc(self)}</small>`:'',mvTxt?`<small><i class="ti ti-arrows-exchange"></i> ${mvTxt}</small>`:'',late?'<small class="sy-late">Not done</small>':''].join('');
+  return `<div class="sy-chip ${it.kind}${done?' done':''}${late?' late':''}">${mark}<button class="sy-chip-b" title="${esc(tip)}" onclick="sysOpen('${it.id}','${iso}','${uid}')"><span class="sy-top"><span class="sy-ic"><i class="ti ${done?'ti-check':late?'ti-alert-circle':sysIcon(it)}"></i></span><span class="sy-meta">${meta}</span>${mv?'<i class="ti ti-arrows-exchange sy-flag"></i>':''}${others.length?`<span class="sy-avs">${others.slice(0,2).map(p=>sysAv(p,'sy-av')).join('')}</span>`:''}</span><span class="sy-t">${esc(it.title)}</span>${more?`<span class="sy-more">${more}</span>`:''}</button></div>`;
 }
+/* Day header pieces shared by the week grid and the week strip. */
+function sysDayHead(d){return `<span class="sy-dw">${SYS_DAYS[sysDow(d)].slice(0,3)}</span><b class="sy-dn">${Number(d.slice(8))}</b>`}
+function sysDots(pr){if(!pr.all)return '';const lab=`${pr.done} of ${pr.all} done`;
+  return pr.all<=6?`<span class="sy-dots" role="img" aria-label="${lab}">${'<i class="on"></i>'.repeat(pr.done)}${'<i></i>'.repeat(pr.all-pr.done)}</span>`:`<span class="sy-dots txt" aria-label="${lab}">${pr.done}/${pr.all}</span>`}
+/* The day off gets a slim column when nobody has anything on it. */
+function sysOffSlim(days,ids){const last=days[days.length-1];return sysDow(last)===SYS_OFF_DAY&&!ids.some(id=>sysDayItems(id,last).length)}
+function sysStrip(uid,days,today,tick){
+  const slim=sysOffSlim(days,[uid]);
+  return `<div class="sy-scroll"><div class="sy-strip${slim?' off-slim':''}">${days.map(d=>{const off=sysDow(d)===SYS_OFF_DAY,list=sysDayItems(uid,d);
+    return `<div class="sy-col${d===today?' today':''}${off?' off':''}"${d===today?' aria-current="date"':''}><div class="sy-col-h">${sysDayHead(d)}${sysDots(sysProgress(uid,[d]))}</div>
+      ${list.map(it=>sysChip(it,uid,d,{tick:tick&&d<=today})).join('')||(off?'<p class="sy-offnote">Day off</p>':'<p class="sy-none" aria-label="Nothing on this day"></p>')}</div>`}).join('')}</div></div>`;
+}
+/* Keep the sideways scroll position across a redraw; on first draw bring today into view. */
+function sysScrollGet(root){return root?[...root.querySelectorAll('.sy-scroll')].map(x=>x.scrollLeft):null}
+function sysScrollFix(root,prev){if(!root)return;root.querySelectorAll('.sy-scroll').forEach((x,i)=>{
+  if(prev&&prev[i]!=null){x.scrollLeft=prev[i];return}
+  const t=x.querySelector('.today');if(t&&x.scrollWidth>x.clientWidth+4)x.scrollLeft=Math.max(0,t.offsetLeft-(x.querySelector('.sy-corner')?.offsetWidth||0)-10)})}
 async function sysToggle(id,iso,done,btn){
   if(btn)btn.disabled=true;
   const r=done?await sb.from('sys_done').delete().eq('item_id',id).eq('user_id',user.id).eq('on_date',iso)
@@ -98,17 +126,34 @@ async function sysToggle(id,iso,done,btn){
 }
 /* Who may change an item: the owner on the board or a person page; a manager only for tasks they added themselves. */
 function sysCanEdit(it){return isOwner()?!!(document.getElementById('sys-board')||document.getElementById('sys-person')):it.created_by===user.id&&it.people.length===1&&it.people[0]===user.id}
-function sysOpen(id,iso){
+/* Pressing an item shows its details first; changing it is one step further, for whoever may. */
+function sysOpen(id,iso,uid){
   const it=SYS.items.find(x=>x.id===id);if(!it)return;
-  if(sysCanEdit(it))return sysOpenItem(id,{},iso);
-  const who=it.people.map(sysName).filter(Boolean).join(', ');
-  const when=(it.on_date?sysFmt(it.on_date,{weekday:'long',day:'numeric',month:'long'}):sysEvery(it))+(it.start_time?', '+sysTime(it.start_time):'')+(it.duration_min?` (${it.duration_min} min)`:'');
-  dialog(`<div class="dlg-body"><span class="pill${it.kind==='meeting'?'':it.kind==='upload'?' sun':' grey'}"><i class="ti ${SYS_KIND[it.kind].i}"></i>${SYS_KIND[it.kind].t}</span>
-    <h2 style="margin-top:10px">${esc(it.title)}</h2><p class="dlg-sub">${esc(when)}${it.ends_on&&!it.on_date?`, until ${sysFmt(it.ends_on,{day:'numeric',month:'long'})}`:''}</p>
-    <div class="sy-detail">${who?`<div><small>Who</small><b>${esc(who)}</b></div>`:''}${it.channel_id&&sysChName(it.channel_id)?`<div><small>Channel</small><b>${esc(sysChName(it.channel_id))}</b></div>`:''}</div>
+  const meeting=it.kind==='meeting',today=todayISO(),mv=iso?sysMovedTo(it,iso):null;
+  const who=it.people.map(sysPerson).filter(Boolean),chn=sysChName(it.channel_id),by=it.created_by&&it.created_by!==it.people[0]?sysPerson(it.created_by):null;
+  const done=!meeting&&uid&&iso?sysIsDone(it,uid,iso):false,late=!meeting&&uid&&iso&&!done&&iso<today;
+  const canTick=!meeting&&iso&&uid===user.id&&it.people.includes(user.id)&&iso<=today;
+  const dur=it.duration_min?(it.duration_min%60?`${it.duration_min} min`:`${it.duration_min/60} h`):'';
+  const day=iso||it.on_date,row=(icon,label,val)=>val?`<div class="sd-row"><i class="ti ${icon}"></i><small>${label}</small><div>${val}</div></div>`:'';
+  dialog(`<div class="dlg-body sy-dlg ${it.kind}${late?' late':''}">
+    <div class="sd-head"><span class="sy-ic"><i class="ti ${sysIcon(it)}"></i></span><div><small>${SYS_KIND[it.kind].t}${chn?` for ${esc(chn)}`:''}</small><h2>${esc(it.title)}</h2></div></div>
+    <div class="sd-rows">
+      ${row('ti-calendar-event','Day',day?`<b>${sysFmt(day,{weekday:'long',day:'numeric',month:'long'})}</b>${mv?`<span class="hint"> moved from ${sysFmt(mv.from_date,{weekday:'long',day:'numeric',month:'long'})}</span>`:''}`:'')}
+      ${row('ti-clock','Time',it.start_time?`<b>${sysTime(it.start_time)}</b>${dur?`<span class="hint"> for ${dur}</span>`:''}`:'')}
+      ${row('ti-repeat','Repeats',it.on_date?'':`<b>${esc(sysEvery(it))}</b>${it.ends_on?`<span class="hint"> until ${sysFmt(it.ends_on,{day:'numeric',month:'long'})}</span>`:''}`)}
+      ${row('ti-users','Who',who.map(p=>`<span class="sd-who">${sysAv(p,'sy-av')}${esc((p.name||'').split(' ')[0])}</span>`).join(''))}
+      ${row('ti-user-check','Added by',by?esc(by.name||''):'')}
+      ${row('ti-circle-check','Status',meeting||!uid||!iso?'':`<span class="pill${done?'':late?' rose':' grey'}">${done?'Done':late?'Not done':'Not done yet'}</span>`)}
+    </div>
     ${it.note?`<p class="sy-note">${esc(it.note)}</p>`:''}
     ${sysMoveBlock(it,iso)}
-    <footer>${it.link&&/^https?:\/\//i.test(it.link)?`<a class="btn btn-primary" href="${esc(it.link)}" target="_blank" rel="noopener"><i class="ti ti-external-link"></i>Open link</a>`:''}<button class="btn btn-ghost" data-close>Close</button></footer></div>`,d=>sysMoveBind(d,it,iso));
+    <footer>${canTick?`<button class="btn ${done?'btn-ghost':'btn-primary'}" id="sd-tick" style="margin-right:auto"><i class="ti ${done?'ti-arrow-back-up':'ti-check'}"></i>${done?'Mark as not done':'Mark as done'}</button>`:''}
+      ${it.link&&/^https?:\/\//i.test(it.link)?`<a class="btn btn-ghost" href="${esc(it.link)}" target="_blank" rel="noopener"><i class="ti ti-external-link"></i>Open link</a>`:''}
+      ${sysCanEdit(it)?'<button class="btn btn-ghost" id="sd-edit"><i class="ti ti-pencil"></i>Edit</button>':''}<button class="btn btn-ghost" data-close autofocus>Close</button></footer></div>`,d=>{
+    sysMoveBind(d,it,iso);
+    const ed=d.querySelector('#sd-edit');if(ed)ed.onclick=()=>{d.close();sysOpenItem(id,{},iso)};
+    const tk=d.querySelector('#sd-tick');if(tk)tk.onclick=async()=>{tk.disabled=true;await sysToggle(id,iso,done);d.close()};
+  });
 }
 
 /* ── move just one day ── */
@@ -189,12 +234,15 @@ async function renderSystem(){
       <div class="sy-bar-w" role="img" aria-label="${wk.done} of ${wk.all} tasks done this week"><span style="width:${wk.all?Math.round(wk.done/wk.all*100):0}%"></span></div>
       <em>${wk.done}/${wk.all} this week</em></a>`}).join('');
 
+  const slim=sysOffSlim(days,SYS.people.map(p=>p.id));
   const headRow='<div class="sy-corner"></div>'+days.map(d=>{const w=sysDow(d);
-    return `<div class="sy-day${d===today?' today':''}${w===SYS_OFF_DAY?' off':''}"><b>${SYS_DAYS[w]}</b><span>${sysFmt(d,{day:'numeric',month:'short'})}</span>${w===SYS_OFF_DAY?'<em>Day off</em>':SYS_UPLOAD_DAYS.includes(w)?'<em class="up"><i class="ti ti-cloud-upload"></i>Upload day</em>':''}</div>`}).join('');
-  const lanes=SYS.people.map(p=>`<a class="sy-who" href="#/system/${p.id}">${sysAv(p)}<b>${esc((p.name||'').split(' ')[0])}</b></a>`+
+    return `<div class="sy-day${d===today?' today':''}${w===SYS_OFF_DAY?' off':''}"${d===today?' aria-current="date"':''}>${sysDayHead(d)}${w===SYS_OFF_DAY?'<em>Day off</em>':SYS_UPLOAD_DAYS.includes(w)?'<em class="up"><i class="ti ti-cloud-upload"></i>Upload</em>':''}</div>`}).join('');
+  const lanes=SYS.people.map(p=>{const wk=sysProgress(p.id,days),first=esc((p.name||'').split(' ')[0]);
+    return `<a class="sy-who" href="#/system/${p.id}"><span class="sy-who-ring" style="--p:${wk.all?Math.round(wk.done/wk.all*100):0}">${sysAv(p)}</span><b>${first}</b><small>${wk.all?`${wk.done} of ${wk.all} done`:'No tasks'}</small></a>`+
     days.map(d=>{const w=sysDow(d),list=sysDayItems(p.id,d);
       return `<div class="sy-cell${d===today?' today':''}${w===SYS_OFF_DAY?' off':''}">${list.map(it=>sysChip(it,p.id,d,{tick:p.id===user.id})).join('')}
-        <button class="sy-add" aria-label="Add something for ${esc((p.name||'').split(' ')[0])} on ${SYS_DAYS[w]}" onclick="sysOpenItem(null,{people:['${p.id}'],on_date:'${d}'})"><i class="ti ti-plus"></i></button></div>`}).join('')).join('');
+        <button class="sy-add" aria-label="Add something for ${first} on ${SYS_DAYS[w]}" onclick="sysOpenItem(null,{people:['${p.id}'],on_date:'${d}'})"><i class="ti ti-plus"></i></button></div>`}).join('')}).join('');
+  const keep=document.querySelector('#sys-board .sy-grid')?sysScrollGet(v):null;
 
   v.innerHTML=title+`<div class="stack" id="sys-board">
     <div class="row r-3">${people}</div>
@@ -204,11 +252,12 @@ async function renderSystem(){
         <button class="icon-btn" aria-label="Previous week" onclick="sysGo(-7)"><i class="ti ti-chevron-left"></i></button>
         <button class="btn btn-ghost btn-sm" onclick="sysGo(0)" ${thisWeek?'disabled':''}>This week</button>
         <button class="icon-btn" aria-label="Next week" onclick="sysGo(7)"><i class="ti ti-chevron-right"></i></button></div>
-      <div class="sy-scroll"><div class="sy-grid">${headRow}${lanes}</div></div>
+      <div class="sy-scroll"><div class="sy-grid${slim?' off-slim':''}">${headRow}${lanes}</div></div>
     </section>
     <section class="glass card"><div class="card-h"><h2>Notices to the team</h2><span class="sub">Each person sees only their own, at the top of their Home page.</span></div>
       ${sysNoticeRows(SYS.notices)||'<div class="empty"><i class="ti ti-speakerphone"></i><b>No notices yet</b>Post one when someone needs to know something.</div>'}</section>
   </div>`;
+  sysScrollFix(v,keep);
   if(window.ctBadge)ctBadge();
 }
 function sysGo(d){SYS.week=d?sysAdd(SYS.week,d):sysMonday(todayISO());renderSystem()}
@@ -248,12 +297,13 @@ async function renderPerson(id){
   const running=mine.filter(it=>sysRunning(it,today));
   const tasks=running.filter(it=>it.kind!=='meeting'),meets=running.filter(it=>it.kind==='meeting');
   const chans=me?[]:SYS.channels.filter(c=>SYS.members.includes(c.id));
-  const row=it=>`<button class="sp-row" onclick="sysOpenItem('${it.id}')"><span class="sy-mark"><i class="ti ${SYS_KIND[it.kind].i}"></i></span>
+  const row=it=>`<button class="sp-row" onclick="sysOpenItem('${it.id}')"><span class="sy-ic ${it.kind}"><i class="ti ${sysIcon(it)}"></i></span>
       <span class="sp-row-t"><b>${sysChName(it.channel_id)?`<em>${esc(sysChName(it.channel_id))}</em> `:''}${esc(it.title)}</b>
       <small>${esc(it.on_date?sysFmt(it.on_date,{weekday:'long',day:'numeric',month:'long'}):sysEvery(it))}${it.start_time?', '+sysTime(it.start_time):''}${it.on_date?'':it.starts_from&&it.starts_from>today?` · starts ${sysFmt(it.starts_from,{day:'numeric',month:'short'})}`:''}${it.ends_on&&!it.on_date?` · until ${sysFmt(it.ends_on,{day:'numeric',month:'short'})}`:''}${it.kind==='meeting'?` · with ${esc(it.people.filter(x=>x!==id).map(sysName).filter(Boolean).join(', ')||'nobody else')}`:''}${it.created_by===id&&!me?` · added by ${first}`:''}</small></span>
       <i class="ti ti-pencil"></i></button>`;
   const notices=SYS.notices.filter(nt=>nt.to_ids.includes(id)||(!nt.to_ids.length&&!me));
-  document.getElementById('sp-main').innerHTML=`
+  const spm=document.getElementById('sp-main'),keepP=spm.querySelector('.sy-strip')?sysScrollGet(spm):null;
+  spm.innerHTML=`
     <div class="sp-top"><a class="btn btn-ghost btn-sm" href="#/system"><i class="ti ti-arrow-left"></i>Task board</a></div>
     <section class="glass sp-head">${sysAv(p,'sp-photo')}
       <div class="sp-head-t"><h1>${esc(p.name||'')}</h1>
@@ -265,10 +315,9 @@ async function renderPerson(id){
       <div class="sp-list">${tasks.map(row).join('')||`<div class="empty"><b>No running tasks</b>Give ${me?'yourself':first} a task to start.</div>`}</div>
       ${meets.length?`<div class="card-h" style="margin-top:18px"><h2>Meetings</h2></div><div class="sp-list">${meets.map(row).join('')}</div>`:''}</section>
     <section class="glass card"><div class="card-h"><h2>This week</h2><span class="sub">${sysRange(mon)}</span></div>
-      <div class="sy-scroll"><div class="sy-strip">${days.map(d=>{const dw=sysDow(d),list=sysDayItems(id,d);
-        return `<div class="sy-col${d===today?' today':''}${dw===SYS_OFF_DAY?' off':''}"><div class="sy-col-h"><b>${SYS_DAYS[dw].slice(0,3)}</b><span>${Number(d.slice(8))}</span></div>
-          ${list.map(it=>sysChip(it,id,d,{tick:me&&d<=today})).join('')||`<p class="hint">${dw===SYS_OFF_DAY?'Day off':'—'}</p>`}</div>`}).join('')}</div></div></section>
+      ${sysStrip(id,days,today,me)}</section>
     ${me?'':`<section class="glass card"><div class="card-h"><h2>Notices to ${first}</h2></div>${sysNoticeRows(notices)||`<div class="empty"><b>No notices</b>Send one when ${first} needs to know something.</div>`}</section>`}`;
+  sysScrollFix(spm,keepP);
 }
 
 /* ── add or change an item. The owner can set everything; a manager adds tasks only for themselves. ── */
@@ -280,7 +329,7 @@ function sysOpenItem(id,preset={},iso=null){
   const weekly=!v.on_date&&sysWds(v).length>0;
   const picked=weekly?sysWds(v):[sysDow(v.on_date||todayISO())];
   const wdOrder=[1,2,3,4,5,6,0],others=v.people.filter(x=>x!==user.id);
-  dialog(`<form><h2>${r?'Edit':own?(fromNotice?'Make it my task':'Add my own task'):'Add to the board'}</h2><p class="dlg-sub">${r?'Changes show for everyone it belongs to.':own?'It goes on your own week. The owner sees it too.':'A task, a meeting or an upload slot, for one day or for every week.'}</p>${r?sysMoveBlock(r,iso):''}
+  dialog(`<form><h2>${r?'Edit':own?(fromNotice?'Make it my task':'Add my own task'):'Add to the board'}</h2><p class="dlg-sub">${r?'Changes show for everyone it belongs to.':own?'It goes on your own week. The owner sees it too.':'A task, a meeting or an upload slot, for one day or for every week.'}</p>
     ${own?'':`<div class="fld"><span>Type</span><div class="seg" id="sy-kind">${Object.entries(SYS_KIND).map(([k,x])=>`<button type="button" data-k="${k}" class="${v.kind===k?'on':''}"><i class="ti ${x.i}"></i> ${x.t}</button>`).join('')}</div></div>`}
     <label class="fld"><span>Title</span><input class="inp" name="title" maxlength="200" required value="${esc(v.title||'')}" placeholder="e.g. Post on the Community tab"></label>
     ${own?'':`<div class="fld"><span>Who</span><div class="sy-people">${SYS.people.map(p=>`<label class="sy-check"><input type="checkbox" name="people" value="${p.id}" ${v.people.includes(p.id)?'checked':''}>${esc((p.name||'').split(' ')[0])}</label>`).join('')}</div></div>`}
@@ -300,7 +349,6 @@ function sysOpenItem(id,preset={},iso=null){
     <p class="err" role="alert"></p>
     <footer>${r?'<button type="button" class="btn btn-ghost" style="margin-right:auto;color:var(--rose)" id="del">Delete</button>':''}<button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" type="submit">${r?'Save changes':own?'Add to my week':'Add to the board'}</button></footer></form>`,d=>{
     const f=d.querySelector('form'),err=d.querySelector('form>p.err');let kind=v.kind;
-    if(r)sysMoveBind(d,r,iso);
     const sync=()=>{const wk=f.rep.value==='weekly';d.querySelector('#sy-f-date').hidden=wk;d.querySelector('#sy-f-wd').hidden=!wk;d.querySelector('#sy-f-end').hidden=!wk};
     f.rep.onchange=sync;sync();
     d.querySelectorAll('.sy-quick button').forEach(b=>b.onclick=()=>{const set=b.dataset.days.split(',');f.querySelectorAll('[name=wd]').forEach(x=>x.checked=set.includes(x.value))});
@@ -407,6 +455,7 @@ async function sysHome(){
     unread.length?`<span class="pill sun"><i class="ti ti-speakerphone"></i>${unread.length} new notice${unread.length===1?'':'s'}</span>`:''].join('');
   const hasAny=days.some(d=>sysDayItems(me,d).length);
   const bossP=SYS.people.find(p=>p.role==='owner');
+  const keepH=box.querySelector('.sy-strip')?sysScrollGet(box):null;
   box.innerHTML=`<section class="glass sy-focus">
       <div class="sy-ring${td.all&&td.done===td.all?' full':''}" style="--p:${td.all?Math.round(td.done/td.all*100):0}" role="img" aria-label="${td.done} of ${td.all} tasks done today">${td.all?`<b>${td.done}/${td.all}</b><small>done today</small>`:`<i class="ti ${w===SYS_OFF_DAY?'ti-beach':'ti-coffee'}"></i><small>${w===SYS_OFF_DAY?'Day off':'No tasks'}</small>`}</div>
       <div class="sy-focus-main"><div class="card-h"><h2>Today, ${SYS_DAYS[w]}</h2><span class="sub">${sysFmt(today,{day:'numeric',month:'long'})}</span>
@@ -416,10 +465,9 @@ async function sysHome(){
     ${shown.length?`<section class="glass card sy-notices"><div class="card-h"><h2>${sysAv(bossP)} From ${esc(boss)}</h2>${unread.length?`<span class="pill sun">${unread.length} new</span>`:''}</div>${noticeHtml}</section>`:''}
     <section class="glass card sy-home">
       <div class="card-h"><h2>This week</h2>${left.late?`<span class="pill rose"><i class="ti ti-alert-triangle"></i>${left.late} not done from earlier</span>`:''}<span class="sub" style="margin-left:auto">${sysRange(mon)}</span></div>
-      <div class="sy-scroll"><div class="sy-strip">${days.map(d=>{const dw=sysDow(d),list=sysDayItems(me,d),pr=sysProgress(me,[d]);
-        return `<div class="sy-col${d===today?' today':''}${dw===SYS_OFF_DAY?' off':''}"><div class="sy-col-h"><b>${SYS_DAYS[dw].slice(0,3)}</b><span>${Number(d.slice(8))}</span>${pr.all?`<em>${pr.done}/${pr.all}</em>`:''}</div>
-          ${list.map(it=>sysChip(it,me,d,{tick:d<=today})).join('')||`<p class="hint">${dw===SYS_OFF_DAY?'Day off':'—'}</p>`}</div>`}).join('')}</div></div>
+      ${sysStrip(me,days,today,true)}
     </section>`;
+  sysScrollFix(box,keepH);
 }
 
 /* ── menu badge: tasks left, unread notices, unread chat messages ── */
