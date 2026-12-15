@@ -21,3 +21,9 @@ There is no Chat entry in the menu. The chat shows where the work is:
 
 ## Code
 `chat.js`, styles at the end of `app.css` (`.ct-*`). The chat always draws into the element with id `ct-thread`. New messages come through Supabase Realtime, with a check every 12 seconds as a fallback. `ctStart()` is called once after sign-in from `app.js`.
+
+## Minimize (15 Dec 2026)
+
+The side chat on a person page and on the managers' Home has a minimize button. Minimized, the panel folds into a
+"Messages" button at the bottom right with the unread count, and the page takes the full width. The choice is kept per
+browser (`localStorage` key `sa-chat-min`). While minimized, new messages are not marked as read.
