@@ -78,3 +78,8 @@
 /* card grid (shared fdCard from feed.js) */
 .cr-grid .cr-ob{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:8px;align-items:center;margin-top:8px}
 .cr-grid .cr-ob b{font-size:17px}
+
+.cr-niches{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.cr-nichebtn{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;border:1px solid rgba(15,60,55,.14);background:rgba(255,255,255,.6);font:inherit;font-weight:600;color:inherit;cursor:pointer}
+.cr-nichebtn small{font-weight:600;opacity:.6}
+.cr-nichebtn.on{background:var(--teal);border-color:var(--teal);color:#fff}

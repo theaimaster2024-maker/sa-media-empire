@@ -3,9 +3,9 @@
    edge function. Reads everything with one call to public.ca_dashboard(); team actions go through
    public.ca_team_action() (add / remove channels, refresh, AI report). Comment and topic summaries are
    written by Gemini overnight. See docs/competitor-radar.md. */
-const CR = { data: null, at: 0, niche: 'female-3d-workout', tab: 'hits', period: 30, chan: '', q: '', open: new Set(), shown: 40 };
+const CR = { data: null, at: 0, niches: null, niche: 'female-3d-workout', tab: 'hits', period: 30, chan: '', q: '', open: new Set(), shown: 40 };
 try { Object.assign(CR, JSON.parse(localStorage.getItem('cr_filters') || '{}')); CR.open = new Set(); CR.shown = 40; } catch {}
-const crSave = () => { try { localStorage.setItem('cr_filters', JSON.stringify({ tab: CR.tab, period: CR.period, chan: CR.chan })); } catch {} };
+const crSave = () => { try { localStorage.setItem('cr_filters', JSON.stringify({ niche: CR.niche, tab: CR.tab, period: CR.period, chan: CR.chan })); } catch {} };
 const crN = (v) => { if (v == null || v === '') return '—'; v = Number(v); return Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(v >= 1e4 ? 0 : 1) + 'K' : String(Math.round(v)); };
 const crX = (o) => o == null ? '—' : (Number(o) >= 100 ? Math.round(o).toLocaleString('en-US') : Number(o).toFixed(1)) + 'x';
 const crAgo = (iso) => { if (!iso) return ''; const d = (Date.now() - new Date(iso)) / 864e5; return d < 1 ? 'today' : d < 2 ? 'yesterday' : d < 60 ? Math.floor(d) + ' days ago' : d < 730 ? Math.floor(d / 30) + ' months ago' : Math.floor(d / 365) + ' years ago'; };
@@ -15,6 +15,8 @@ const crCh = (id) => (CR.data?.channels || []).find((c) => c.id === id)?.title |
 
 async function crLoad(force) {
   if (!force && CR.data && Date.now() - CR.at < 5 * 60e3) return;
+  if (!CR.niches) { const r = await sb.rpc('ca_niche_list'); if (!r.error) CR.niches = r.data || []; }
+  if (CR.niches?.length && !CR.niches.some((n) => n.id === CR.niche)) CR.niche = CR.niches[0].id;
   const { data, error } = await sb.rpc('ca_dashboard', { p_niche: CR.niche });
   if (error) throw new Error(/Team only/.test(error.message) ? 'Only the owner and managers can open Competitor Radar.' : error.message);
   CR.data = data; CR.at = Date.now();
@@ -28,8 +30,9 @@ async function renderCompetitors() {
   const d = CR.data, t = d.totals || {}, days = d.snapshot_days || 0;
   const sync = d.last_sync ? new Date(d.last_sync).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'not yet';
   const tabs = [['hits', 'New hits'], ['rising', 'Old videos rising'], ['outliers', 'All-time outliers'], ['channels', 'Channels'], ['comments', 'Comment insights'], ['topics', 'AI topic report']];
-  v.innerHTML = head('Competitor Radar <span class="cr-niche">· Female 3D Workout</span>', `Updated ${esc(sync)} (Dhaka) · ${days} ${days === 1 ? 'day' : 'days'} of history · refreshes every night`,
+  v.innerHTML = head(`Competitor Radar <span class="cr-niche">· ${esc(d.niche?.name || 'Female 3D Workout')}</span>`, `Updated ${esc(sync)} (Dhaka) · ${days} ${days === 1 ? 'day' : 'days'} of history · refreshes every night`,
     `<button class="btn btn-ghost" id="cr-sync"><i class="ti ti-refresh"></i>Refresh</button><button class="btn btn-primary" id="cr-add"><i class="ti ti-plus"></i>Add channels</button>`) +
+    ((CR.niches || []).length > 1 ? `<div class="cr-niches">${CR.niches.map((n) => `<button class="cr-nichebtn${n.id === CR.niche ? ' on' : ''}" data-cr-niche="${esc(n.id)}">${esc(n.name)}<small>${n.channels ?? 0}</small></button>`).join('')}</div>` : '') +
     `<div class="cr-kpis">
       <div class="glass cr-kpi"><b>${t.channels ?? 0}</b><span>Channels tracked</span></div>
       <div class="glass cr-kpi"><b>${crN(t.videos)}</b><span>Videos tracked</span></div>
@@ -141,10 +144,14 @@ function crBind() {
     const gen = e.target.closest('#cr-gen');
     if (gen) {
       gen.disabled = true; gen.innerHTML = '<i class="ti ti-loader-2"></i>AI is writing the report… (about a minute)';
-      try { await crAction({ action: 'topics', force: true }); setTimeout(async () => { await crLoad(true).catch(() => {}); if (location.hash.startsWith('#/competitors')) renderCompetitors(); }, 70000); }
+      try { await crAction({ action: 'topics', force: true, niche_id: CR.niche }); setTimeout(async () => { await crLoad(true).catch(() => {}); if (location.hash.startsWith('#/competitors')) renderCompetitors(); }, 70000); }
       catch (y) { toast('Could not start: ' + y.message); gen.disabled = false; }
     }
   };
+  document.querySelectorAll('[data-cr-niche]').forEach((b) => { b.onclick = () => {
+    if (b.dataset.crNiche === CR.niche) return;
+    CR.niche = b.dataset.crNiche; CR.data = null; CR.chan = ''; CR.q = ''; CR.open = new Set(); CR.shown = 40; crSave(); renderCompetitors();
+  }; });
   $('#cr-sync').onclick = async (e) => {
     const b = e.currentTarget; b.disabled = true;
     try { await crAction({ action: 'sync', limit: 3 }); toast('Refreshing 3 channels now; the rest update tonight'); setTimeout(async () => { await crLoad(true).catch(() => {}); if (location.hash.startsWith('#/competitors')) renderCompetitors(); }, 60000); }
