@@ -1102,3 +1102,16 @@ button.sy-tick:hover{color:var(--teal)}
   .sy-who small{font-size:11px}
 }
 @media (min-width:1101px) and (max-width:1500px){.main:has(#sys-board){padding-left:22px;padding-right:22px}.hm2 .sy-home,#sp-main>section:has(.sy-strip){padding-left:14px;padding-right:14px}}
+
+/* drag a card to another day */
+.sy-chip[draggable="true"],.sy-chip[draggable="true"] .sy-chip-b{cursor:grab}
+.sy-chip.dragging{opacity:.35}
+.sy-dragging .sy-chip{transition:none}
+.sy-dragging .sy-chip:hover{transform:none}
+.sy-drop{outline:2px dashed var(--teal);outline-offset:-4px;background-color:rgba(14,124,116,.12)!important}
+.sy-col.sy-drop{outline-offset:-2px}
+.sy-draghint{display:inline-flex;align-items:center;gap:6px;margin-right:10px}
+.sy-draghint.under{margin:8px 4px 0}
+.sy-draghint i{font-size:15px}
+@media (hover:none),(max-width:1100px){.sy-nav .sy-draghint{display:none}}
+@media (hover:none){.sy-draghint{display:none}}

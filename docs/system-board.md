@@ -60,3 +60,10 @@ A repeating item has `weekdays` (array, 0 = Sunday), `starts_from` and optional 
 - The calendar now sizes itself with container queries (`.sy-scroll` is the container `cal`), so the whole week stays
   visible at any browser zoom from about 1200px of window width up: the grid tightens under 1100px of room, and the week
   strip turns fluid between 500 and 760px of room. Phones still scroll sideways, starting at today.
+
+## Drag a card to another day (15 Dec 2026)
+
+- A card can be dragged to another day in the same person's row (week grid) or column (week strip). It moves only that
+  day's occurrence, the same as "Move just this one" (`sys_moves`); dropping it back on its usual day removes the move.
+- Who can drag what follows `sysCanMove`: the owner anything, a manager only a task or upload that is theirs alone.
+  Past days are not drop targets. Touch screens keep using "Move just this one" in the details.
