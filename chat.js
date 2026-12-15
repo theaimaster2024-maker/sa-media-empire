@@ -78,7 +78,7 @@ async function renderChat(){
 /* Manager's Home: a Messages card with a tab for each chat. */
 async function ctHome(){
   const box=document.getElementById('ct-home');if(!box)return;
-  box.innerHTML=`<section class="glass ct-side"><div class="ct-side-h"><b><i class="ti ti-messages"></i> Messages</b><div class="ct-tabs" id="ct-tabs" role="tablist"></div></div>
+  box.innerHTML=`<section class="glass ct-side"><div class="ct-side-h"><b><i class="ti ti-messages"></i> Messages</b><div class="ct-tabs" id="ct-tabs" role="tablist"></div>${CT_MIN_BTN}</div>
     <section class="ct-thread" id="ct-thread"></section></section>`;
   if(!CT.ready){try{await ctLoadOverview()}catch(e){console.warn('chat',e.message)}}
   const boss=CT.people.find(p=>p.role==='owner'),saved=localStorage.getItem('sa-chat-peer');
@@ -133,12 +133,33 @@ function ctDrawMsgs({keepScroll=false}={}){
   sc.dataset.stick=keepScroll?'0':'1';
   ctFillFiles();
 }
+/* ── minimize: the side panel folds into a small button, and the page takes the full width ── */
+const CT_MIN_BTN='<button type="button" class="icon-btn ct-min" aria-label="Minimize messages" title="Minimize" onclick="ctSetMin(true)"><i class="ti ti-minus"></i></button>';
+function ctMinHost(){return document.getElementById('sys-person')||document.querySelector('.hm2')}
+function ctHidden(){return !!document.querySelector('.chat-min')}
+function ctApplyMin(){
+  const host=ctMinHost();if(!host)return;
+  const min=localStorage.getItem('sa-chat-min')==='1';host.classList.toggle('chat-min',min);
+  let fab=document.getElementById('ct-fab');
+  if(!fab){fab=document.createElement('button');fab.type='button';fab.id='ct-fab';fab.className='ct-fab';fab.onclick=()=>ctSetMin(false);
+    fab.innerHTML='<i class="ti ti-messages"></i><span>Messages</span><span class="nav-badge" data-ct-un="*" hidden></span>';host.append(fab)}
+  fab.querySelector('[data-ct-un]').dataset.ctUn=host.id==='sys-person'?CT.peer:'*';
+  fab.setAttribute('aria-label','Open messages');
+  if(min)ctBadge();
+}
+function ctSetMin(min){
+  try{localStorage.setItem('sa-chat-min',min?'1':'0')}catch{}
+  ctApplyMin();
+  if(min){document.getElementById('ct-fab')?.focus()}
+  else{const sc=document.getElementById('ct-scroll');if(sc)sc.scrollTop=sc.scrollHeight;ctMarkRead();document.getElementById('ct-input')?.focus({preventScroll:true})}
+  ctBadge();
+}
 function ctDrawThread(){
   const box=document.getElementById('ct-thread');if(!box)return;
   const p=CT.peer==='team'?null:ctPerson(CT.peer),inline=box.classList.contains('ct-inline');
   box.innerHTML=`${inline?'':`<header class="ct-head"><button class="icon-btn ct-back" aria-label="Back to all chats" onclick="ctBack()"><i class="ti ti-arrow-left"></i></button>
       ${p?ctAv(p):'<span class="tm-av"><i class="ti ti-users"></i></span>'}
-      <div><b>${p?'Chat with '+esc((p.name||'').split(' ')[0]):'Team chat'}</b><small>${p?'Only the two of you see this':'Everyone on the team: '+esc(['You',...CT.people.map(x=>(x.name||'').split(' ')[0])].join(', '))}</small></div></header>`}
+      <div><b>${p?'Chat with '+esc((p.name||'').split(' ')[0]):'Team chat'}</b><small>${p?'Only the two of you see this':'Everyone on the team: '+esc(['You',...CT.people.map(x=>(x.name||'').split(' ')[0])].join(', '))}</small></div>${document.getElementById('sys-person')?CT_MIN_BTN:''}</header>`}
     <div class="ct-scroll" id="ct-scroll" tabindex="0" aria-live="polite"></div>
     <div class="ct-att" id="ct-att" hidden></div>
     <form class="ct-form" id="ct-form">
@@ -158,6 +179,7 @@ function ctDrawThread(){
   document.getElementById('ct-mic').onclick=ctMic;
   document.getElementById('ct-form').onsubmit=ctSend;
   ctDrawAtt();
+  ctApplyMin();
 }
 function ctGrow(ta){ta.style.height='44px';ta.style.height=Math.min(160,ta.scrollHeight+2)+'px'}
 async function ctOpen(key){
@@ -269,18 +291,18 @@ async function ctDelete(id){
 function ctAdd(m,announce){
   if(!m||CT.recent.some(x=>x.id===m.id))return;
   CT.recent.unshift(m);CT.recent.sort((a,b)=>b.id-a.id);CT.maxSeen=Math.max(CT.maxSeen,m.id);
-  const key=ctKey(m),open=ctOnPage()&&CT.peer===key&&!!document.getElementById('ct-scroll');
-  if(open){
+  const key=ctKey(m),shown=ctOnPage()&&CT.peer===key&&!!document.getElementById('ct-scroll'),open=shown&&!ctHidden();
+  if(shown){
     const sc=document.getElementById('ct-scroll'),nearEnd=sc.scrollHeight-sc.scrollTop-sc.clientHeight<140;
     CT.msgs.push(m);CT.msgs.sort((a,b)=>a.id-b.id);
-    ctDrawMsgs({keepScroll:!nearEnd&&m.sender_id!==user.id});ctMarkRead();
+    ctDrawMsgs({keepScroll:open&&!nearEnd&&m.sender_id!==user.id});if(open)ctMarkRead();
   }
   if(ctOnPage())ctDrawList();
   if(announce&&m.sender_id!==user.id&&(!open||document.hidden)){const msg=`${ctFirst(m.sender_id)}${key==='team'?' in Team':''}: ${ctPreview(m).slice(0,70)}`;toast(msg);if(typeof sysNotify==='function')sysNotify(msg)}
   ctBadge();
 }
 async function ctMarkRead(){
-  if(!ctOnPage()||document.hidden||!CT.msgs.length)return;
+  if(!ctOnPage()||document.hidden||ctHidden()||!CT.msgs.length)return;
   const key=CT.peer,last=CT.msgs[CT.msgs.length-1].id;
   if(last<=(CT.reads[key]||0))return;
   CT.reads[key]=last;ctBadge();ctDrawList();
@@ -291,7 +313,7 @@ async function ctMarkRead(){
 function ctBadge(){
   if(!CT.ready)return;
   if(typeof NAVB!=='undefined'){NAVB.chat=ctTotalUnread();navBadge()}
-  document.querySelectorAll('[data-ct-un]').forEach(el=>{const n=ctUnread(el.dataset.ctUn);el.hidden=!n;el.textContent=n||'';if(n)el.title=`${n} unread message${n===1?'':'s'}`});
+  document.querySelectorAll('[data-ct-un]').forEach(el=>{const n=el.dataset.ctUn==='*'?ctTotalUnread():ctUnread(el.dataset.ctUn);el.hidden=!n;el.textContent=n||'';if(n)el.title=`${n} unread message${n===1?'':'s'}`});
 }
 async function ctPoll(){
   if(!user)return;
