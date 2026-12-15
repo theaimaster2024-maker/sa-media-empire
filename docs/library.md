@@ -11,5 +11,5 @@ Shared assets for the whole team. The first tab is **Assets**.
 | Piece | Location |
 | --- | --- |
 | Tables | `public.library_collections`, `public.library_assets` (`supabase/sql/library-assets.sql`) |
-| Seed for the RenderFit clips | `supabase/sql/library-seed-renderfit-main-character.sql` |
+| Seed for the main character clips | kept outside this repository (the rows are in the database) |
 | UI | `library.js`, styles at the end of `app.css` |

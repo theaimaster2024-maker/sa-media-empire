@@ -1,0 +1,12 @@
+# Only the app itself is published on the live site.
+# Notes, SQL, server functions and desktop tooling stay out of it.
+exclude:
+  - docs
+  - supabase
+  - README.md
+  - LICENSE
+  - requirements.txt
+  - installer.iss
+  - micvo.ico
+  - "*.py"
+  - "*.bat"
