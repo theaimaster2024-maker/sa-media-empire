@@ -184,7 +184,33 @@ function entryRow(x,{menu=true}={}){
     <button onclick="openEntry('${x.kind}','${x.id}')">Edit</button>
     <button class="danger" onclick="deleteEntry('${x.kind}','${x.id}')">Delete</button></div></details>`:'<span></span>'}</div>`;
 }
-document.addEventListener('click',e=>{document.querySelectorAll('details.menu[open]').forEach(d=>{if(!d.contains(e.target))d.open=false})});
+/* Option menus float above everything. While open, the menu is moved to <body>, so a card that clips its
+   content or has a hover transform / glass blur (like upload tiles) can't hide it. It opens below the button,
+   or above it when there is no room, and stays inside the window. */
+const MENU_HOME=new WeakMap();
+function placeMenu(d){
+  const pop=d._pop,btn=d.querySelector(':scope>summary');if(!pop||!btn)return;
+  pop.style.visibility='hidden';pop.style.left='0px';pop.style.top='0px';
+  const b=btn.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight,vw=innerWidth,vh=innerHeight,gap=6;
+  let left=Math.min(Math.max(8,b.right-w),vw-w-8),top=b.bottom+gap;
+  if(top+h>vh-8&&b.top-gap-h>8)top=b.top-gap-h;
+  top=Math.max(8,Math.min(top,vh-h-8));
+  pop.style.left=left+'px';pop.style.top=top+'px';pop.style.visibility='';
+}
+function menuHome(d){const pop=d._pop;if(!pop)return;pop.classList.remove('floating');pop.style.left=pop.style.top=pop.style.visibility='';d.append(pop);d._pop=null;MENU_HOME.delete(pop)}
+document.addEventListener('toggle',e=>{const d=e.target;if(!(d instanceof HTMLDetailsElement)||!d.classList.contains('menu'))return;
+  if(d.open){
+    document.querySelectorAll('details.menu[open]').forEach(o=>{if(o!==d&&!o.contains(d))o.open=false});
+    const pop=d.querySelector(':scope>.menu-pop');if(!pop)return;
+    (d.closest('dialog[open]')||document.body).append(pop);pop.classList.add('floating');d._pop=pop;MENU_HOME.set(pop,d);placeMenu(d);
+  }else menuHome(d)},true);
+addEventListener('resize',()=>document.querySelectorAll('details.menu[open]').forEach(placeMenu));
+addEventListener('scroll',e=>{if(e.target.closest?.('.menu-pop'))return;document.querySelectorAll('details.menu[open]').forEach(d=>d.open=false)},true);
+document.addEventListener('click',e=>{
+  const pop=e.target.closest('.menu-pop.floating'),d=pop&&MENU_HOME.get(pop);
+  if(d){if(e.target.closest('button,a'))d.open=false;return}
+  document.querySelectorAll('details.menu[open]').forEach(o=>{if(!o.contains(e.target))o.open=false});
+});
 
 /* ── dashboard ─────────────────────────────── */
 function renderDashboard(){
