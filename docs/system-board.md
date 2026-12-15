@@ -57,3 +57,6 @@ A repeating item has `weekdays` (array, 0 = Sunday), `starts_from` and optional 
 - Between 641px and 1400px the week grid uses narrower columns so the whole week fits a 1280px laptop without sideways
   scrolling; other people's status circles and the meeting avatars are hidden there (the card icon still shows done or late).
 - The signed-in owner's own row in the grid has a taller minimum height and an always-visible add button.
+- The calendar now sizes itself with container queries (`.sy-scroll` is the container `cal`), so the whole week stays
+  visible at any browser zoom from about 1200px of window width up: the grid tightens under 1100px of room, and the week
+  strip turns fluid between 500 and 760px of room. Phones still scroll sideways, starting at today.
