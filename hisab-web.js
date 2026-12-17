@@ -48,17 +48,17 @@ function hcRich(text){
 /* Hisab — the owner's phone money tracker, inside SA Media (owner-only).
    Data: hisab_accounts / hisab_txns / hisab_debts, synced by the Hisab Android app.
    Business rows from the phone arrive in finance_income / finance_expenses as pending (origin='hisab') and wait for approval. */
-const H={max:false,tab:localStorage.getItem('hisab-tab')||'personal',acc:[],tx:[],debts:[],shares:[],marks:[],chat:[],loaded:false,f:'all',q:'',hide:localStorage.getItem('hisab-hide')==='1',busy:false,img:null};
+const H={max:false,tab:localStorage.getItem('hisab-tab')||'personal',acc:[],tx:[],debts:[],shares:[],marks:[],chat:[],loaded:false,f:'all',q:'',hide:localStorage.getItem('hisab-hide')==='1',busy:false,img:null,per:(()=>{try{return JSON.parse(localStorage.getItem('hisab-per'))||{k:'30'}}catch{return {k:'30'}}})()};
 const OWNER_MONEY={owner_salary:'Owner salary',partner_share:'Partner share',owner_loan:'Loan to owner',owner_withdrawal:'Owner withdrawal',owner_invest:'Owner put money in',loan_repay:'Owner paid loan back'};
 const DEBT_SIGN={lent:1,repaid:1,got_back:-1,borrowed:-1};
 
 /* The owner's own-channel money profile. Its key and its name are kept in app_settings (owner only), not in this file. */
 const HO={k:'own',l:'Own channel'};
 async function loadHisab(){
-  const since=new Date(Date.now()-200*864e5).toISOString();
+  const since=new Date(Date.now()-400*864e5).toISOString();
   const [a,t,d,c,sh,mk,own]=await Promise.all([
     sb.from('hisab_accounts').select('*').eq('deleted',false).order('name'),
-    sb.from('hisab_txns').select('*').eq('deleted',false).gte('ts',since).order('ts',{ascending:false}).limit(1500),
+    sb.from('hisab_txns').select('*').eq('deleted',false).gte('ts',since).order('ts',{ascending:false}).limit(4000),
     sb.from('hisab_debts').select('*').eq('deleted',false).order('ts'),
     sb.from('hisab_chat').select('role,text,created_at').order('id',{ascending:false}).limit(30),
     sb.from('hisab_account_shares').select('*'),
@@ -83,6 +83,56 @@ function hMonth(profile,mk){
   H.tx.filter(t=>t.profile===profile&&!['ignored'].includes(t.status)&&dhakaMonth(t.ts)===mk&&!DEBT_CATS.includes(t.category)).forEach(t=>{
     if(t.dir==='out')out+=n(t.amount)+n(t.fee);else if(t.dir==='self')out+=n(t.fee);else if(t.dir==='in')inc+=n(t.amount)+n(t.incentive)});
   return {out,inc};
+}
+/* ── Period: 7 / 30 / 90 days, 1 year, one month, custom dates, or everything (Dhaka days) ── */
+const dhakaDay=iso=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dhaka',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(iso));
+const H_PER=[['7','7 days'],['30','30 days'],['90','90 days'],['365','1 year'],['month','Month'],['custom','Custom'],['all','All']];
+function hRange(){
+  const today=dhakaDay(new Date().toISOString()),p=H.per||{k:'30'},back=d=>dhakaDay(new Date(Date.now()-(d-1)*864e5).toISOString());
+  if(p.k==='all')return {from:'0000-01-01',to:'9999-12-31',label:'All time'};
+  if(p.k==='month'){const m=/^\d{4}-\d{2}$/.test(p.m||'')?p.m:today.slice(0,7),[y,mo]=m.split('-').map(Number);return {from:m+'-01',to:m+'-'+String(new Date(y,mo,0).getDate()).padStart(2,'0'),label:monthLabel(m,true)}}
+  if(p.k==='custom'){let a=p.from||today,b=p.to||today;if(a>b)[a,b]=[b,a];return {from:a,to:b,label:a===b?fmtDate(a):fmtDate(a)+' – '+fmtDate(b)}}
+  const d=+p.k||30;return {from:back(d),to:today,label:d===365?'Last 1 year':'Last '+d+' days'};
+}
+const inRange=(day,r)=>day>=r.from&&day<=r.to;
+function hPeriod(profile,r){
+  let out=0,inc=0;const cats={};
+  H.tx.filter(t=>t.profile===profile&&t.status!=='ignored'&&!DEBT_CATS.includes(t.category)&&inRange(dhakaDay(t.ts),r)).forEach(t=>{
+    const o=t.dir==='out'?n(t.amount)+n(t.fee):t.dir==='self'?n(t.fee):0;
+    if(o){out+=o;const k=t.dir==='self'?'fees':(t.category||'other');cats[k]=(cats[k]||0)+o}
+    if(t.dir==='in')inc+=n(t.amount)+n(t.incentive)});
+  return {out,inc,cats};
+}
+function hBars(rows,total){
+  return rows.map(([l,v,sub])=>`<div class="li" style="grid-template-columns:minmax(0,1fr) auto;row-gap:5px"><div class="li-t">${esc(l)}${sub?` <span class="hint">${sub}</span>`:''}</div><span class="amt">${hk(v)} <small class="hint">${total?Math.round(v/total*100):0}%</small></span>
+    <div style="grid-column:1/-1;height:6px;border-radius:99px;background:rgba(21,48,46,.08);overflow:hidden"><div style="height:100%;width:${total?Math.max(2,Math.round(v/total*100)):0}%;background:var(--teal);border-radius:99px"></div></div></div>`).join('');
+}
+function hCatCard(profile,r){
+  const m=hPeriod(profile,r),rows=Object.entries(m.cats).sort((a,b)=>b[1]-a[1]);
+  return `<section class="glass card"><div class="card-h"><h2>Where the money went</h2><span class="sub">${esc(r.label)} — ${hk(m.out)} spent</span></div><div class="list">${hBars(rows,m.out)||'<div class="empty">No spending in this period.</div>'}</div></section>`;
+}
+/* Who owns how much, whatever bank the money sits in. */
+function hOverview(){
+  const ks=['personal','business',HO.k],v=ks.map(hProfileTotal),sum=v.reduce((s,x)=>s+x,0);
+  return `<div class="row r-4">${kpi('ti-user','Personal',hk(v[0]),'Your own share')}${kpi('ti-building','SA Media',hk(v[1]),'Business share, with Binance USDT')}${kpi('ti-brand-youtube',esc(HO.l),hk(v[2]),'Kept apart')}${kpi('ti-building-bank','All accounts together',hk(sum),'Real balances = the three shares','sun')}</div>`;
+}
+function hChips(profile,empty){
+  const own=H.acc.filter(a=>a.profile===profile&&!a.archived),sh=hShareRows(profile);
+  return own.map(accChip).join('')+sh.map(({share,acc})=>`<div class="h-acc"><small>${esc(acc.name)} <span class="pill grey">${esc(H_NAME[profile]||profile)} share</span></small><b>${hk(share.amount)}</b>${acc.bank_balance!=null?`<small class="hint">Bank balance ${hk(acc.bank_balance)}</small>`:''}</div>`).join('')||(own.length?'':`<span class="hint">${empty}</span>`);
+}
+/* SA Media cost per channel: this period and since the start. No channel = whole business. */
+function hChannelCard(r){
+  const rows={},get=id=>rows[id||'-']||(rows[id||'-']={name:id?(chName(id)||'Channel'):'Whole business',per:0,life:0,inc:0});
+  D.expenses.filter(e=>e.approval_status==='paid').forEach(e=>{const o=get(e.channel_id),d=String(e.payment_date||e.date||'').slice(0,10);o.life+=n(e.amount);if(inRange(d,r))o.per+=n(e.amount)});
+  D.income.filter(i=>(i.status||'received')==='received').forEach(i=>{get(i.channel_id).inc+=n(i.amount)});
+  const list=Object.values(rows).sort((a,b)=>b.life-a.life),tp=list.reduce((s,o)=>s+o.per,0),tl=list.reduce((s,o)=>s+o.life,0),ti=list.reduce((s,o)=>s+o.inc,0);
+  const cats={};D.expenses.filter(e=>e.approval_status==='paid'&&inRange(String(e.payment_date||e.date||'').slice(0,10),r)).forEach(e=>cats[e.category||'Other']=(cats[e.category||'Other']||0)+n(e.amount));
+  const g='grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:10px;align-items:center',num='text-align:right;font-variant-numeric:tabular-nums';
+  return `<section class="glass card"><div class="card-h"><h2>Cost by channel</h2><span class="sub">Paid expenses. No channel named = whole business.</span></div>
+   <div class="list"><div class="li" style="${g}"><small class="hint">Channel</small><small class="hint" style="${num}">${esc(r.label)}</small><small class="hint" style="${num}">Lifetime cost</small><small class="hint" style="${num}">Lifetime income</small></div>
+   ${list.map(o=>`<div class="li" style="${g}"><div class="li-t">${esc(o.name)}</div><span style="${num}">${hk(o.per)}</span><b style="${num}">${hk(o.life)}</b><span class="amt in" style="${num}">${o.inc?hk(o.inc):'—'}</span></div>`).join('')}
+   <div class="li" style="${g}"><b>Total</b><b style="${num}">${hk(tp)}</b><b style="${num}">${hk(tl)}</b><b style="${num}">${hk(ti)}</b></div></div></section>
+  <section class="glass card"><div class="card-h"><h2>What SA Media paid for</h2><span class="sub">${esc(r.label)} — ${hk(tp)}</span></div><div class="list">${hBars(Object.entries(cats).sort((a,b)=>b[1]-a[1]),tp)||'<div class="empty">No paid expenses in this period.</div>'}</div></section>`;
 }
 const ASKING=['asking','pending'];
 function askCard(profile){
@@ -112,8 +162,17 @@ async function renderHisab(){
      <button class="btn btn-ghost" onclick="hisabReload()"><i class="ti ti-refresh"></i>Refresh</button><button class="btn btn-primary" onclick="hisabAdd()"><i class="ti ti-plus"></i>Add</button>`)+
   `<div class="filters"><div class="seg" id="h-tab">${[['personal','Personal'],['business','Business'],[HO.k,HO.l]].map(([k,l])=>`<button data-k="${k}" class="${H.tab===k?'on':''}">${l}</button>`).join('')}</div>
    <span class="hint">${H.acc.length?`Last phone sync ${hLastSync()}`:'Waiting for the phone app to sync for the first time.'}</span></div>
+  <div class="filters" id="h-perbar"><div class="seg" id="h-per">${H_PER.map(([k,l])=>`<button data-k="${k}" class="${(H.per.k||'30')===k?'on':''}">${l}</button>`).join('')}</div>
+   ${H.per.k==='month'?`<input class="inp" type="month" id="h-pm" value="${esc(hRange().from.slice(0,7))}">`:''}${H.per.k==='custom'?`<input class="inp" type="date" id="h-pf" value="${esc(hRange().from)}"><span class="hint">to</span><input class="inp" type="date" id="h-pt" value="${esc(hRange().to)}">`:''}
+   <span class="hint">${esc(hRange().label)}</span></div>
+  ${hOverview()}
   <div class="row r-2-1 hisab-grid"><div class="stack" id="h-main">${hisabMain()}</div><div class="stack">${hisabChatCard()}</div></div>`;
   $('#h-tab').onclick=e=>{const b=e.target.closest('button');if(!b)return;H.tab=b.dataset.k;localStorage.setItem('hisab-tab',H.tab);H.f='all';renderHisab()};
+  const setPer=p=>{H.per={...H.per,...p};localStorage.setItem('hisab-per',JSON.stringify(H.per));renderHisab()};
+  $('#h-per').onclick=e=>{const b=e.target.closest('button');if(b)setPer({k:b.dataset.k})};
+  if($('#h-pm'))$('#h-pm').onchange=e=>setPer({m:e.target.value});
+  if($('#h-pf'))$('#h-pf').onchange=e=>setPer({from:e.target.value});
+  if($('#h-pt'))$('#h-pt').onchange=e=>setPer({to:e.target.value});
   bindHisabList();bindChat();
 }
 function hisabMain(){return H.tab==='business'?hisabBusiness():H.tab===HO.k?hisabOwn():hisabPersonal()}
@@ -121,32 +180,33 @@ const H_NAME={personal:'Personal',business:'Business'};
 function hLastSync(){const t=[...H.acc,...H.tx].map(x=>x.updated_at).sort().pop();return t?txTime(t):'—'}
 
 function hisabPersonal(){
-  const mk=dhakaMonth(new Date().toISOString()),m=hMonth('personal',mk);
-  const accs=H.acc.filter(a=>a.profile==='personal'&&!a.archived),total=accs.reduce((s,a)=>s+n(a.balance),0);
+  const r=hRange(),m=hPeriod('personal',r),total=hProfileTotal('personal');
   const ppl=Object.entries(hPeople()).filter(([,v])=>Math.abs(v)>0.5),owed=ppl.filter(([,v])=>v>0).reduce((s,[,v])=>s+v,0),owe=ppl.filter(([,v])=>v<0).reduce((s,[,v])=>s-v,0);
   return `<section class="glass slab"><div class="slab-label">Personal money now</div><div class="money-xl">${H.hide?'•••••':`<span class="cur">৳</span>${Math.round(total).toLocaleString('en-IN')}`}</div>
-    <div class="h-accs">${accs.map(accChip).join('')||'<span class="hint">No accounts yet. Add balances in the phone app.</span>'}</div></section>
+    <div class="h-accs">${hChips('personal','No accounts yet. Add balances in the phone app.')}</div></section>
   ${askCard('personal')}
-  <div class="row r-3">${kpi('ti-arrow-up-right','Spent this month',hk(m.out),monthLabel(mk,true),'rose')}${kpi('ti-arrow-down-left','Came in this month',hk(m.inc),'Salary, transfers, remittance')}${kpi('ti-users','পাওনা / দেনা',`${hk(owed)}`,`You owe ${hk(owe)}`,'sun')}</div>
+  <div class="row r-3">${kpi('ti-arrow-up-right','Spent',hk(m.out),esc(r.label),'rose')}${kpi('ti-arrow-down-left','Came in',hk(m.inc),esc(r.label))}${kpi('ti-users','পাওনা / দেনা',`${hk(owed)}`,`You owe ${hk(owe)}`,'sun')}</div>
+  ${hCatCard('personal',r)}
   ${hisabTxCard('personal')}
   <section class="glass card"><div class="card-h"><h2>পাওনা / দেনা</h2><span class="sub">+ they owe you, − you owe</span></div><div class="list">${ppl.map(([p,v])=>`<div class="li" style="grid-template-columns:36px minmax(0,1fr) auto"><div class="li-ic ${v>0?'in':'out'}"><i class="ti ti-user"></i></div><div class="li-t">${esc(p)}</div><span class="amt ${v>0?'in':'out'}">${v>0?'+':'−'}${hk(Math.abs(v))}</span></div>`).join('')||'<div class="empty">Nothing owed either way.</div>'}</div></section>`;
 }
 function accChip(a){return `<div class="h-acc"><small>${esc(a.name)}${a.mixed?' <span class="pill grey">shared</span>':''}</small><b>${hk(a.balance)}</b>${a.mixed&&a.bank_balance!=null?`<small class="hint">Bank balance ${hk(a.bank_balance)}</small>`:''}</div>`}
 
 function hisabBusiness(){
-  const mk=dhakaMonth(new Date().toISOString());
-  const accs=H.acc.filter(a=>a.profile==='business'&&!a.archived);
-  const om={};H.tx.filter(t=>t.profile==='business'&&t.owner_money&&t.status!=='ignored'&&dhakaMonth(t.ts)===mk).forEach(t=>om[t.owner_money]=(om[t.owner_money]||0)+n(t.amount));
+  const r=hRange();
+  const om={};H.tx.filter(t=>t.profile==='business'&&t.owner_money&&t.status!=='ignored'&&inRange(dhakaDay(t.ts),r)).forEach(t=>om[t.owner_money]=(om[t.owner_money]||0)+n(t.amount));
   const waiting=fromPhone();
   return `<section class="glass slab"><div class="slab-label">Money in the business (SA Media)</div><div class="money-xl">${H.hide?'•••••':`<span class="cur">৳</span>${Math.round(balance()).toLocaleString('en-IN')}`}</div>
-    <div class="h-accs">${accs.map(accChip).join('')||'<span class="hint">Mark Wise as a Business account in the phone app to see it here.</span>'}</div></section>
+    <div class="h-accs">${hChips('business','Mark Wise as a Business account in the phone app to see it here.')}</div>
+    <p class="hint" style="margin-top:10px;position:relative;z-index:1">The big number is the SA Media book (opening + income − paid expenses). Binance USDT is not in it: its cost was counted when the USDT was bought.</p></section>
   ${askCard('business')}
   <section class="glass card"><div class="card-h"><h2>From the Hisab app — needs your OK</h2><span class="sub">${waiting.length} waiting. They count only after you approve.</span></div>
    <div class="list">${waiting.map(({kind,r})=>`<div class="li"><div class="li-ic ${kind}"><i class="ti ti-device-mobile"></i></div>
      <div style="min-width:0"><div class="li-t">${esc(kind==='in'?r.source:r.payee)} <span class="pill sun">${esc(kind==='in'?'Income':r.category)}</span></div><div class="li-s">${fmtDate(r.date)}${r.channel_id?' — '+esc(chName(r.channel_id)):''}${r.description?' — '+esc(r.description):''}</div></div>
      <span class="amt ${kind}">${kind==='in'?'+':'−'}${hk(r.amount)}</span>
      <div style="display:flex;gap:6px"><button class="btn btn-primary btn-sm" onclick="hisabApprove('${kind}','${r.id}')">Approve</button><button class="btn btn-ghost btn-sm" onclick="openEntry('${kind}','${r.id}')">Edit</button>${r.hisab_txn_id?`<button class="btn btn-ghost btn-sm" title="It was personal money" onclick="hisabNotBiz('${r.hisab_txn_id}')">Personal</button>`:''}</div></div>`).join('')||'<div class="empty"><i class="ti ti-circle-check"></i><b>All clear</b>Nothing from the phone is waiting.</div>'}</div></section>
-  <div class="row r-4">${Object.entries(OWNER_MONEY).slice(0,4).map(([k,l])=>kpi('ti-user-dollar',l,hk(om[k]||0),'This month','sun')).join('')}</div>
+  <div class="row r-4">${Object.entries(OWNER_MONEY).slice(0,4).map(([k,l])=>kpi('ti-user-dollar',l,hk(om[k]||0),esc(r.label),'sun')).join('')}</div>
+  ${hChannelCard(r)}
   ${hisabTxCard('business')}`;
 }
 
@@ -158,7 +218,7 @@ function hProfileTotal(profile){
   return own+H.shares.filter(x=>x.profile===profile).reduce((s,x)=>s+n(x.amount),0);
 }
 function hisabOwn(){
-  const mk=dhakaMonth(new Date().toISOString()),m=hMonth(HO.k,mk),total=hProfileTotal(HO.k);
+  const r=hRange(),m=hPeriod(HO.k,r),total=hProfileTotal(HO.k);
   const own=H.acc.filter(a=>a.profile===HO.k&&!a.archived),shared=hShareRows(HO.k);
   const marks=H.marks.filter(x=>x.profile===HO.k),marked=marks.reduce((s,x)=>s+n(x.amount),0),rest=total-marked;
   const split=H.acc.filter(a=>a.mixed||H.shares.some(x=>x.account_client_id===a.client_id));
@@ -168,7 +228,7 @@ function hisabOwn(){
   <section class="glass card"><div class="card-h"><h2>Earmarked — set aside</h2><button class="btn btn-ghost btn-sm" onclick="hisabEarmarks()"><i class="ti ti-pencil"></i>Edit</button></div>
     <div class="list">${marks.map(x=>`<div class="li" style="grid-template-columns:36px minmax(0,1fr) auto"><div class="li-ic in"><i class="ti ti-bookmark"></i></div><div class="li-t">${esc(x.name)}${x.note?`<div class="li-s">${esc(x.note)}</div>`:''}</div><span class="amt">${hk(x.amount)}</span></div>`).join('')||'<div class="empty">Nothing set aside yet.</div>'}
      <div class="li" style="grid-template-columns:36px minmax(0,1fr) auto"><div class="li-ic"><i class="ti ti-coin"></i></div><div class="li-t">Not earmarked (বাকি)</div><span class="amt ${rest<0?'out':''}">${hk(rest)}</span></div></div></section>
-  <div class="row r-3">${kpi('ti-arrow-up-right','Spent this month',hk(m.out),monthLabel(mk,true),'rose')}${kpi('ti-arrow-down-left','Came in this month',hk(m.inc),HO.l+' income')}${kpi('ti-bookmark','Earmarked',hk(marked),`${marks.length} item${marks.length===1?'':'s'}`,'sun')}</div>
+  <div class="row r-3">${kpi('ti-arrow-up-right','Spent',hk(m.out),esc(r.label),'rose')}${kpi('ti-arrow-down-left','Came in',hk(m.inc),esc(r.label))}${kpi('ti-bookmark','Earmarked',hk(marked),`${marks.length} item${marks.length===1?'':'s'}`,'sun')}</div>
   ${split.length?`<section class="glass card"><div class="card-h"><h2>One bank account, many parts</h2><span class="sub">Real bank balance = all parts added together</span></div><div class="list">${split.map(a=>{const sh=H.shares.filter(x=>x.account_client_id===a.client_id),sum=n(a.balance)+sh.reduce((s,x)=>s+n(x.amount),0);
      return `<div class="li" style="grid-template-columns:36px minmax(0,1fr) auto auto"><div class="li-ic"><i class="ti ti-building-bank"></i></div><div style="min-width:0"><div class="li-t">${esc(a.name)} — ${hk(sum)}</div><div class="li-s">${H_NAME[a.profile]} ${hk(a.balance)}${sh.map(x=>` + ${H_NAME[x.profile]} ${hk(x.amount)}`).join('')}</div></div><span></span><button class="btn btn-ghost btn-sm" onclick="hisabSplit('${a.client_id}')">Edit split</button></div>`}).join('')}</div></section>`:''}
   ${hisabTxCard(HO.k)}`;
@@ -215,11 +275,11 @@ function hisabTxCard(profile){
     <div class="list" id="h-list"></div></section>`;
 }
 function hisabRows(){
-  const q=H.q.trim().toLowerCase();
-  return H.tx.filter(t=>t.profile===H.tab&&t.status!=='ignored'&&(H.f==='all'||(H.f==='ask'?['asking','pending','classifying'].includes(t.status):t.dir===H.f))&&(!q||`${t.counterparty} ${t.purpose} ${t.category} ${t.provider} ${t.trx}`.toLowerCase().includes(q)));
+  const q=H.q.trim().toLowerCase(),r=hRange();
+  return H.tx.filter(t=>t.profile===H.tab&&t.status!=='ignored'&&inRange(dhakaDay(t.ts),r)&&(H.f==='all'||(H.f==='ask'?['asking','pending','classifying'].includes(t.status):t.dir===H.f))&&(!q||`${t.counterparty} ${t.purpose} ${t.category} ${t.provider} ${t.trx}`.toLowerCase().includes(q)));
 }
 function bindHisabList(){
-  const draw=()=>{const rows=hisabRows();$('#h-list').innerHTML=rows.slice(0,200).map(hisabRow).join('')||'<div class="empty"><i class="ti ti-filter-off"></i><b>Nothing here</b>Change the filter, or wait for the phone to sync.</div>'};
+  const draw=()=>{const rows=hisabRows();$('#h-list').innerHTML=rows.slice(0,400).map(hisabRow).join('')||'<div class="empty"><i class="ti ti-filter-off"></i><b>Nothing here</b>Change the filter, or wait for the phone to sync.</div>'};
   const seg=$('#h-f');if(!seg)return;
   seg.onclick=e=>{const b=e.target.closest('button');if(!b)return;H.f=b.dataset.k;seg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));draw()};
   $('#h-q').oninput=e=>{H.q=e.target.value;draw()};draw();
