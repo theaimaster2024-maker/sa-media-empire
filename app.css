@@ -1175,3 +1175,12 @@ button.sy-tick:hover{color:var(--teal)}
 .up-imgpick-add{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.up-imgpick-add .inp{flex:1;min-width:180px}
 
 .menu-pop.floating{position:fixed;right:auto;z-index:1000}
+
+/* Hisab AI chat, minimized: a small pill in the corner, the page uses the full width */
+.hisab-grid.h-chat-min{grid-template-columns:1fr}
+.hisab-grid.h-chat-min>.stack:last-child{height:0;min-height:0}
+.h-chat.h-min{position:fixed!important;right:22px;bottom:22px;left:auto;top:auto;width:auto!important;height:auto!important;max-height:none;z-index:60;padding:10px 12px 10px 16px;background:rgba(250,252,251,.96)}
+.h-chat.h-min>:not(.card-h){display:none!important}
+.h-chat.h-min .card-h{margin:0;gap:14px}
+.h-chat.h-min .card-h h2{cursor:pointer;font-size:15px}
+.h-chat.h-min .card-h .icon-btn:not(#h-minbtn){display:none}
