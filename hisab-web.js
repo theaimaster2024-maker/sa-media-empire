@@ -48,7 +48,7 @@ function hcRich(text){
 /* Hisab — the owner's phone money tracker, inside SA Media (owner-only).
    Data: hisab_accounts / hisab_txns / hisab_debts, synced by the Hisab Android app.
    Business rows from the phone arrive in finance_income / finance_expenses as pending (origin='hisab') and wait for approval. */
-const H={max:false,tab:localStorage.getItem('hisab-tab')||'personal',acc:[],tx:[],debts:[],shares:[],marks:[],chat:[],loaded:false,f:'all',q:'',hide:localStorage.getItem('hisab-hide')==='1',busy:false,img:null,per:(()=>{try{return JSON.parse(localStorage.getItem('hisab-per'))||{k:'30'}}catch{return {k:'30'}}})()};
+const H={max:false,tab:localStorage.getItem('hisab-tab')||'personal',acc:[],tx:[],debts:[],shares:[],marks:[],chat:[],loaded:false,f:'all',q:'',hide:localStorage.getItem('hisab-hide')==='1',busy:false,img:null,min:localStorage.getItem('hisab-min')==='1',per:(()=>{try{return JSON.parse(localStorage.getItem('hisab-per'))||{k:'30'}}catch{return {k:'30'}}})()};
 const OWNER_MONEY={owner_salary:'Owner salary',partner_share:'Partner share',owner_loan:'Loan to owner',owner_withdrawal:'Owner withdrawal',owner_invest:'Owner put money in',loan_repay:'Owner paid loan back'};
 const DEBT_SIGN={lent:1,repaid:1,got_back:-1,borrowed:-1};
 
@@ -166,7 +166,7 @@ async function renderHisab(){
    ${H.per.k==='month'?`<input class="inp" type="month" id="h-pm" value="${esc(hRange().from.slice(0,7))}">`:''}${H.per.k==='custom'?`<input class="inp" type="date" id="h-pf" value="${esc(hRange().from)}"><span class="hint">to</span><input class="inp" type="date" id="h-pt" value="${esc(hRange().to)}">`:''}
    <span class="hint">${esc(hRange().label)}</span></div>
   ${hOverview()}
-  <div class="row r-2-1 hisab-grid"><div class="stack" id="h-main">${hisabMain()}</div><div class="stack">${hisabChatCard()}</div></div>`;
+  <div class="row r-2-1 hisab-grid ${H.min?'h-chat-min':''}"><div class="stack" id="h-main">${hisabMain()}</div><div class="stack">${hisabChatCard()}</div></div>`;
   $('#h-tab').onclick=e=>{const b=e.target.closest('button');if(!b)return;H.tab=b.dataset.k;localStorage.setItem('hisab-tab',H.tab);H.f='all';renderHisab()};
   const setPer=p=>{H.per={...H.per,...p};localStorage.setItem('hisab-per',JSON.stringify(H.per));renderHisab()};
   $('#h-per').onclick=e=>{const b=e.target.closest('button');if(b)setPer({k:b.dataset.k})};
@@ -344,8 +344,8 @@ async function hisabReload(){try{await Promise.all([loadHisab(),loadData()])}cat
 
 /* ── AI chat (edge function hisab-ai) ─────────────── */
 function hisabChatCard(solo){
-  return `<section class="glass card h-chat ${H.max&&!solo?'h-max':''} ${solo?'h-solo':''}" id="h-chatcard">${solo?'':'<div class="h-rx" title="Drag to make wider"></div><div class="h-ry" title="Drag to make taller"></div>'}
-   <div class="card-h"><h2><i class="ti ti-sparkles" style="color:var(--teal)"></i> Ask Hisab AI</h2><div style="display:flex;gap:6px;align-items:center">${solo?`<div class="seg" id="h-solotab">${[['personal','Personal'],['business','Business'],[HO.k,HO.l]].map(([k,l])=>`<button data-k="${k}" class="${H.tab===k?'on':''}">${l}</button>`).join('')}</div>`:`<button class="icon-btn" title="Open in a new window" onclick="hisabPopout()"><i class="ti ti-external-link"></i></button><button class="icon-btn" title="${H.max?'Make small':'Full screen'}" onclick="H.max=!H.max;$('#h-chatcard').classList.toggle('h-max',H.max);this.innerHTML=H.max?'<i class=\'ti ti-arrows-minimize\'></i>':'<i class=\'ti ti-arrows-maximize\'></i>'"><i class="ti ${H.max?'ti-arrows-minimize':'ti-arrows-maximize'}"></i></button>`}<button class="icon-btn" title="Clear chat" onclick="hisabClearChat()"><i class="ti ti-trash"></i></button></div></div>
+  return `<section class="glass card h-chat ${H.max&&!solo&&!H.min?'h-max':''} ${H.min&&!solo?'h-min':''} ${solo?'h-solo':''}" id="h-chatcard">${solo?'':'<div class="h-rx" title="Drag to make wider"></div><div class="h-ry" title="Drag to make taller"></div>'}
+   <div class="card-h"><h2 onclick="if(H.min)hisabMin()"><i class="ti ti-sparkles" style="color:var(--teal)"></i> Ask Hisab AI</h2><div style="display:flex;gap:6px;align-items:center">${solo?`<div class="seg" id="h-solotab">${[['personal','Personal'],['business','Business'],[HO.k,HO.l]].map(([k,l])=>`<button data-k="${k}" class="${H.tab===k?'on':''}">${l}</button>`).join('')}</div>`:`<button class="icon-btn" id="h-minbtn" title="${H.min?'Open chat':'Minimize'}" onclick="hisabMin()"><i class="ti ${H.min?'ti-chevron-up':'ti-minus'}"></i></button><button class="icon-btn" title="Open in a new tab" onclick="hisabPopout()"><i class="ti ti-external-link"></i></button><button class="icon-btn" title="${H.max?'Make small':'Full screen'}" onclick="H.max=!H.max;$('#h-chatcard').classList.toggle('h-max',H.max);this.innerHTML=H.max?'<i class=\'ti ti-arrows-minimize\'></i>':'<i class=\'ti ti-arrows-maximize\'></i>'"><i class="ti ${H.max?'ti-arrows-minimize':'ti-arrows-maximize'}"></i></button>`}<button class="icon-btn" title="Clear chat" onclick="hisabClearChat()"><i class="ti ti-trash"></i></button></div></div>
    <div class="h-log" id="h-log">${H.chat.map(m=>chatBubble(m.role,m.text)).join('')||'<div class="hint" style="padding:8px">যেমন: “এই মাসে কত খরচ হলো?”, “Wise থেকে 20k নিলাম partner share”, “পার্টনার কত দেয়?”</div>'}</div>
    <div class="h-imgprev" id="h-imgprev" hidden></div>
    <form id="h-chat" class="h-ask"><label class="icon-btn" title="Add a screenshot (or paste / drop one)"><i class="ti ti-photo"></i><input type="file" accept="image/*" hidden id="h-img"></label>
@@ -353,9 +353,16 @@ function hisabChatCard(solo){
    <div class="hint" id="h-imgname"></div></section>`;
 }
 function hisabPopout(){
-  const w=window.open(location.href.split('#')[0]+'#/hisab-ai','hisab-ai-window','popup=yes,width='+Math.min(screen.availWidth,1280)+',height='+Math.min(screen.availHeight,900));
-  if(!w){toast('Your browser blocked the new window — allow pop-ups for this site');return}
-  w.focus?.();
+  /* A normal new tab beside this one (no window features, so the browser does not make a separate window). */
+  const w=window.open(location.href.split('#')[0]+'#/hisab-ai','_blank');
+  if(!w)toast('Your browser blocked the new tab — allow pop-ups for this site');
+}
+function hisabMin(){
+  H.min=!H.min;localStorage.setItem('hisab-min',H.min?'1':'0');if(H.min)H.max=false;
+  const c=$('#h-chatcard');if(c){c.classList.toggle('h-min',H.min);if(H.min)c.classList.remove('h-max')}
+  document.querySelector('.hisab-grid')?.classList.toggle('h-chat-min',H.min);
+  const b=$('#h-minbtn');if(b){b.title=H.min?'Open chat':'Minimize';b.innerHTML=`<i class="ti ${H.min?'ti-chevron-up':'ti-minus'}"></i>`}
+  if(!H.min){const l=$('#h-log');if(l)l.scrollTop=l.scrollHeight}
 }
 async function renderHisabSolo(){
   const v=$('#view');
