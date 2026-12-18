@@ -48,7 +48,7 @@ function hcRich(text){
 /* Hisab — the owner's phone money tracker, inside SA Media (owner-only).
    Data: hisab_accounts / hisab_txns / hisab_debts, synced by the Hisab Android app.
    Business rows from the phone arrive in finance_income / finance_expenses as pending (origin='hisab') and wait for approval. */
-const H={max:false,tab:localStorage.getItem('hisab-tab')||'personal',acc:[],tx:[],debts:[],shares:[],marks:[],chat:[],loaded:false,f:'all',q:'',hide:localStorage.getItem('hisab-hide')==='1',busy:false,img:null,min:localStorage.getItem('hisab-min')==='1',per:(()=>{try{return JSON.parse(localStorage.getItem('hisab-per'))||{k:'30'}}catch{return {k:'30'}}})()};
+const H={max:false,tab:localStorage.getItem('hisab-tab')||'personal',acc:[],tx:[],debts:[],shares:[],marks:[],chat:[],loaded:false,f:'all',q:'',hide:localStorage.getItem('hisab-hide')==='1',busy:false,img:null,min:localStorage.getItem('hisab-min')!=='0',per:(()=>{try{return JSON.parse(localStorage.getItem('hisab-per'))||{k:'30'}}catch{return {k:'30'}}})()};
 const OWNER_MONEY={owner_salary:'Owner salary',partner_share:'Partner share',owner_loan:'Loan to owner',owner_withdrawal:'Owner withdrawal',owner_invest:'Owner put money in',loan_repay:'Owner paid loan back'};
 const DEBT_SIGN={lent:1,repaid:1,got_back:-1,borrowed:-1};
 
@@ -114,7 +114,8 @@ function hCatCard(profile,r){
 /* Who owns how much, whatever bank the money sits in. */
 function hOverview(){
   const ks=['personal','business',HO.k],v=ks.map(hProfileTotal),sum=v.reduce((s,x)=>s+x,0),ic=['ti-user','ti-building','ti-brand-youtube'],nm=['Personal','SA Media',HO.l];
-  return `<div class="glass hz-sum" id="h-sum" role="tablist">${ks.map((k,i)=>`<button class="hz-cell ${H.tab===k?'on':''}" data-k="${k}" role="tab" aria-selected="${H.tab===k}"><small><i class="ti ${ic[i]}"></i>${esc(nm[i])}</small><b>${hk(v[i])}</b></button>`).join('')}<div class="hz-cell tot" title="All real account balances added together. It always equals the three shares."><small><i class="ti ti-building-bank"></i>All accounts</small><b>${hk(sum)}</b></div></div>`;
+  return `<div class="glass hz-sum" id="h-sum" role="tablist">${ks.map((k,i)=>`<button class="hz-cell ${H.tab===k?'on':''}" data-k="${k}" role="tab" aria-selected="${H.tab===k}"><small><i class="ti ${ic[i]}"></i>${esc(nm[i])}</small><b>${hk(v[i])}</b></button>`).join('')}<div class="hz-cell tot" title="All real account balances added together. It always equals the three shares."><small><i class="ti ti-building-bank"></i>All accounts</small><b>${hk(sum)}</b></div>
+   <div class="hz-share" aria-hidden="true">${v.map((x,i)=>x>0&&sum>0?`<i style="width:${(x/v.filter(y=>y>0).reduce((a,b)=>a+b,0)*100).toFixed(2)}%;background:var(--hc${i+1})"></i>`:'').join('')}</div></div>`;
 }
 /* The SA Media book (same number as the Dashboard) against what the accounts say. USDT is held apart: its cost was booked when it was bought. */
 function hBookLine(){
@@ -135,11 +136,11 @@ function hChannelCard(r){
   const list=Object.values(rows).sort((a,b)=>b.life-a.life),tp=list.reduce((s,o)=>s+o.per,0),tl=list.reduce((s,o)=>s+o.life,0),ti=list.reduce((s,o)=>s+o.inc,0);
   const cats={};D.expenses.filter(e=>e.approval_status==='paid'&&inRange(String(e.payment_date||e.date||'').slice(0,10),r)).forEach(e=>cats[e.category||'Other']=(cats[e.category||'Other']||0)+n(e.amount));
   const g='grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:10px;align-items:center',num='text-align:right;font-variant-numeric:tabular-nums';
-  return `<section class="glass card"><div class="card-h"><h2>Cost by channel</h2><span class="sub">Paid expenses. No channel named = whole business.</span></div>
+  return `<div class="hz-cols hz-wide"><div class="stack"><section class="glass card"><div class="card-h"><h2>Cost by channel</h2><span class="sub">Paid expenses. No channel named = whole business.</span></div>
    <div class="list"><div class="li" style="${g}"><small class="hint">Channel</small><small class="hint" style="${num}">${esc(r.label)}</small><small class="hint" style="${num}">Lifetime cost</small><small class="hint" style="${num}">Lifetime income</small></div>
    ${list.map(o=>`<div class="li" style="${g}"><div class="li-t">${esc(o.name)}</div><span style="${num}">${hk(o.per)}</span><b style="${num}">${hk(o.life)}</b><span class="amt in" style="${num}">${o.inc?hk(o.inc):'—'}</span></div>`).join('')}
-   <div class="li" style="${g}"><b>Total</b><b style="${num}">${hk(tp)}</b><b style="${num}">${hk(tl)}</b><b style="${num}">${hk(ti)}</b></div></div></section>
-  <section class="glass card"><div class="card-h"><h2>What SA Media paid for</h2><span class="sub">${esc(r.label)} — ${hk(tp)}</span></div><div class="list">${hBars(Object.entries(cats).sort((a,b)=>b[1]-a[1]),tp)||'<div class="empty">No paid expenses in this period.</div>'}</div></section>`;
+   <div class="li" style="${g}"><b>Total</b><b style="${num}">${hk(tp)}</b><b style="${num}">${hk(tl)}</b><b style="${num}">${hk(ti)}</b></div></div></section></div>
+  <div class="stack"><section class="glass card"><div class="card-h"><h2>What SA Media paid for</h2><span class="sub">${esc(r.label)} — ${hk(tp)}</span></div><div class="list">${hBars(Object.entries(cats).sort((a,b)=>b[1]-a[1]),tp)||'<div class="empty">No paid expenses in this period.</div>'}</div></section></div></div>`;
 }
 const ASKING=['asking','pending'];
 function askCard(profile){
@@ -174,7 +175,7 @@ async function renderHisab(){
     `${perMenu}<button class="icon-btn" title="${H.hide?'Show':'Hide'} amounts" onclick="H.hide=!H.hide;localStorage.setItem('hisab-hide',H.hide?'1':'0');renderHisab()"><i class="ti ${H.hide?'ti-eye-off':'ti-eye'}"></i></button>
      <button class="icon-btn" title="Refresh" onclick="hisabReload()"><i class="ti ti-refresh"></i></button><button class="btn btn-primary" onclick="hisabAdd()"><i class="ti ti-plus"></i>Add</button>`)+
   `${hOverview()}
-  <div class="row r-2-1 hisab-grid ${H.min?'h-chat-min':''}"><div class="stack" id="h-main">${hisabMain()}</div><div class="stack">${hisabChatCard()}</div></div>`;
+  <div class="stack hz-main" id="h-main">${hisabMain()}</div>${hisabChatCard()}`;
   bindHisabSum();
   const setPer=p=>{H.per={...H.per,...p};localStorage.setItem('hisab-per',JSON.stringify(H.per));renderHisab()};
   $('#h-permenu').querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>setPer({k:b.dataset.k}));
@@ -194,9 +195,8 @@ function hisabPersonal(){
     <div class="h-accs">${hChips('personal','No accounts yet. Add balances in the phone app.')}</div></section>
   ${askCard('personal')}
   <div class="row r-3">${kpi('ti-arrow-up-right','Spent',hk(m.out),esc(r.label),'rose')}${kpi('ti-arrow-down-left','Came in',hk(m.inc),esc(r.label))}${kpi('ti-users','পাওনা / দেনা',`${hk(owed)}`,`You owe ${hk(owe)}`,'sun')}</div>
-  ${hCatCard('personal',r)}
-  ${hisabTxCard('personal')}
-  <section class="glass card"><div class="card-h"><h2>পাওনা / দেনা</h2><span class="sub">+ they owe you, − you owe</span></div><div class="list">${ppl.map(([p,v])=>`<div class="li" style="grid-template-columns:36px minmax(0,1fr) auto"><div class="li-ic ${v>0?'in':'out'}"><i class="ti ti-user"></i></div><div class="li-t">${esc(p)}</div><span class="amt ${v>0?'in':'out'}">${v>0?'+':'−'}${hk(Math.abs(v))}</span></div>`).join('')||'<div class="empty">Nothing owed either way.</div>'}</div></section>`;
+  <div class="hz-cols"><div class="stack">${hisabTxCard('personal')}</div><div class="stack">${hCatCard('personal',r)}
+  <section class="glass card"><div class="card-h"><h2>পাওনা / দেনা</h2><span class="sub">+ they owe you, − you owe</span></div><div class="list">${ppl.map(([p,v])=>`<div class="li" style="grid-template-columns:36px minmax(0,1fr) auto"><div class="li-ic ${v>0?'in':'out'}"><i class="ti ti-user"></i></div><div class="li-t">${esc(p)}</div><span class="amt ${v>0?'in':'out'}">${v>0?'+':'−'}${hk(Math.abs(v))}</span></div>`).join('')||'<div class="empty">Nothing owed either way.</div>'}</div></section></div></div>`;
 }
 function accChip(a){return `<div class="h-acc"><small>${esc(a.name)}${a.mixed?' <span class="pill grey">shared</span>':''}</small><b>${hk(a.balance)}</b>${a.mixed&&a.bank_balance!=null?`<small class="hint">Bank balance ${hk(a.bank_balance)}</small>`:''}</div>`}
 
@@ -368,7 +368,7 @@ async function hisabReload(){try{await Promise.all([loadHisab(),loadData()])}cat
 
 /* ── AI chat (edge function hisab-ai) ─────────────── */
 function hisabChatCard(solo){
-  return `<section class="glass card h-chat ${H.max&&!solo&&!H.min?'h-max':''} ${H.min&&!solo?'h-min':''} ${solo?'h-solo':''}" id="h-chatcard">${solo?'':'<div class="h-rx" title="Drag to make wider"></div><div class="h-ry" title="Drag to make taller"></div>'}
+  return `<section class="glass card h-chat ${H.max&&!solo&&!H.min?'h-max':''} ${H.min&&!solo?'h-min':''} ${solo?'h-solo':'h-float'}" id="h-chatcard">${solo?'':'<div class="h-rx" title="Drag to make wider"></div><div class="h-ry" title="Drag to make taller"></div>'}
    <div class="card-h"><h2 onclick="if(H.min)hisabMin()"><i class="ti ti-sparkles" style="color:var(--teal)"></i> Ask Hisab AI</h2><div style="display:flex;gap:6px;align-items:center">${solo?`<div class="seg" id="h-solotab">${[['personal','Personal'],['business','Business'],[HO.k,HO.l]].map(([k,l])=>`<button data-k="${k}" class="${H.tab===k?'on':''}">${l}</button>`).join('')}</div>`:`<button class="icon-btn" id="h-minbtn" title="${H.min?'Open chat':'Minimize'}" onclick="hisabMin()"><i class="ti ${H.min?'ti-chevron-up':'ti-minus'}"></i></button><button class="icon-btn" title="Open in a new tab" onclick="hisabPopout()"><i class="ti ti-external-link"></i></button><button class="icon-btn" title="${H.max?'Make small':'Full screen'}" onclick="H.max=!H.max;$('#h-chatcard').classList.toggle('h-max',H.max);this.innerHTML=H.max?'<i class=\'ti ti-arrows-minimize\'></i>':'<i class=\'ti ti-arrows-maximize\'></i>'"><i class="ti ${H.max?'ti-arrows-minimize':'ti-arrows-maximize'}"></i></button>`}<button class="icon-btn" title="Clear chat" onclick="hisabClearChat()"><i class="ti ti-trash"></i></button></div></div>
    <div class="h-log" id="h-log">${H.chat.map(m=>chatBubble(m.role,m.text)).join('')||'<div class="hint" style="padding:8px">যেমন: “এই মাসে কত খরচ হলো?”, “Wise থেকে 20k নিলাম partner share”, “পার্টনার কত দেয়?”</div>'}</div>
    <div class="h-imgprev" id="h-imgprev" hidden></div>
@@ -384,7 +384,6 @@ function hisabPopout(){
 function hisabMin(){
   H.min=!H.min;localStorage.setItem('hisab-min',H.min?'1':'0');if(H.min)H.max=false;
   const c=$('#h-chatcard');if(c){c.classList.toggle('h-min',H.min);if(H.min)c.classList.remove('h-max')}
-  document.querySelector('.hisab-grid')?.classList.toggle('h-chat-min',H.min);
   const b=$('#h-minbtn');if(b){b.title=H.min?'Open chat':'Minimize';b.innerHTML=`<i class="ti ${H.min?'ti-chevron-up':'ti-minus'}"></i>`}
   if(!H.min){const l=$('#h-log');if(l)l.scrollTop=l.scrollHeight}
 }
@@ -397,19 +396,18 @@ async function renderHisabSolo(){
 function hisabJpeg(f){return new Promise((ok,bad)=>{const img=new Image();img.onload=()=>{const k=Math.min(1,1568/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);ok(cv.toDataURL('image/jpeg',.85).split(',')[1])};img.onerror=bad;img.src=URL.createObjectURL(f)})}
 function chatBubble(role,text){return role==='user'?`<div class="h-b me">${esc(text).replace(/\n/g,'<br>')}</div>`:`<div class="h-b ai${/```chart/.test(text)?' wide':''}">${hcRich(text)}</div>`}
 function bindResize(){
-  const card=$('#h-chatcard'),grid=card?.closest('.hisab-grid');if(!card||!grid)return;
-  const w=Number(localStorage.getItem('hisab-chatw'))||0,h=Number(localStorage.getItem('hisab-chath'))||0;
-  if(w)grid.style.setProperty('--chatw',w+'px');if(h)card.style.setProperty('--chath',h+'px');
-  const drag=(el,axis)=>el.addEventListener('pointerdown',e=>{if(H.max)return;e.preventDefault();el.setPointerCapture(e.pointerId);document.body.classList.add('h-dragging');
-    const r=grid.getBoundingClientRect(),top=$('#h-log').getBoundingClientRect().top;
-    const move=ev=>{if(axis==='x'){const nw=Math.max(300,Math.min(r.width-340,r.right-ev.clientX));grid.style.setProperty('--chatw',nw+'px');localStorage.setItem('hisab-chatw',Math.round(nw))}
-      else{const nh=Math.max(220,ev.clientY-top-70);card.style.setProperty('--chath',nh+'px');localStorage.setItem('hisab-chath',Math.round(nh))}};
+  const card=$('#h-chatcard');if(!card||!card.classList.contains('h-float'))return;
+  const w=Number(localStorage.getItem('hisab-fw'))||0,h=Number(localStorage.getItem('hisab-fh'))||0;
+  if(w)card.style.setProperty('--chatw',w+'px');if(h)card.style.setProperty('--chatp',h+'px');
+  const drag=(el,axis)=>el.addEventListener('pointerdown',e=>{if(H.max||H.min)return;e.preventDefault();el.setPointerCapture(e.pointerId);document.body.classList.add('h-dragging');
+    const move=ev=>{if(axis==='x'){const nw=Math.max(340,Math.min(innerWidth-44,innerWidth-22-ev.clientX));card.style.setProperty('--chatw',nw+'px');localStorage.setItem('hisab-fw',Math.round(nw))}
+      else{const nh=Math.max(360,Math.min(innerHeight-44,innerHeight-22-ev.clientY));card.style.setProperty('--chatp',nh+'px');localStorage.setItem('hisab-fh',Math.round(nh))}};
     const up=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',up);document.body.classList.remove('h-dragging')};
     el.addEventListener('pointermove',move);el.addEventListener('pointerup',up)});
   drag(card.querySelector('.h-rx'),'x');drag(card.querySelector('.h-ry'),'y');
-  card.querySelector('.h-rx').ondblclick=card.querySelector('.h-ry').ondblclick=()=>{localStorage.removeItem('hisab-chatw');localStorage.removeItem('hisab-chath');grid.style.removeProperty('--chatw');card.style.removeProperty('--chath')};
+  card.querySelector('.h-rx').ondblclick=card.querySelector('.h-ry').ondblclick=()=>{localStorage.removeItem('hisab-fw');localStorage.removeItem('hisab-fh');card.style.removeProperty('--chatw');card.style.removeProperty('--chatp')};
 }
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&H.max){H.max=false;$('#h-chatcard')?.classList.remove('h-max')}});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(H.max){H.max=false;$('#h-chatcard')?.classList.remove('h-max')}else if(!H.min&&$('#h-chatcard')?.classList.contains('h-float')&&!document.querySelector('dialog[open]'))hisabMin()});
 function bindChat(){
   bindResize();
   const log=$('#h-log');if(log)log.scrollTop=log.scrollHeight;
