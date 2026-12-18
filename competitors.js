@@ -54,6 +54,7 @@ async function crLoad(force) {
   const { data, error } = await sb.rpc('ca_dashboard', { p_niche: CR.niche });
   if (error) throw new Error(/Team only/.test(error.message) ? 'Only the owner and managers can open Competitor Radar.' : error.message);
   CR.data = data; CR.at = Date.now(); CR.list.key = '';
+  const rv = await sb.rpc('ca_discovery_list', { p_niche: CR.niche }); CR.review = rv.error ? [] : (rv.data || []);
 }
 async function crAction(body) { const { data, error } = await sb.rpc('ca_team_action', { body }); if (error) throw error; return data; }
 
@@ -63,7 +64,7 @@ async function renderCompetitors() {
   try { await crLoad(); } catch (e) { v.innerHTML = errorBox(e.message); return; }
   const d = CR.data, t = d.totals || {}, days = d.snapshot_days || 0;
   const sync = d.last_sync ? new Date(d.last_sync).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'not yet';
-  const tabs = [['hits', 'New hits'], ['rising', 'Old videos rising'], ['outliers', 'All-time outliers'], ['channels', 'Channels'], ['comments', 'Comment insights'], ['topics', 'AI topic report']];
+  const tabs = [['hits', 'New hits'], ['rising', 'Old videos rising'], ['outliers', 'All-time outliers'], ['channels', 'Channels'], ['review', 'Waiting list'], ['comments', 'Comment insights'], ['topics', 'AI topic report']];
   v.innerHTML = head(`Competitor Radar <span class="cr-niche">· ${esc(d.niche?.name || 'Female 3D Workout')}</span>`, `Updated ${esc(sync)} (Dhaka) · ${days} ${days === 1 ? 'day' : 'days'} of history · refreshes every night`,
     `<button class="btn btn-ghost" id="cr-sync"><i class="ti ti-refresh"></i>Refresh</button><button class="btn btn-primary" id="cr-add"><i class="ti ti-plus"></i>Add channels</button>`) +
     ((CR.niches || []).length > 1 ? `<div class="cr-niches">${CR.niches.map((n) => `<button class="cr-nichebtn${n.id === CR.niche ? ' on' : ''}" data-cr-niche="${esc(n.id)}">${esc(n.name)}<small>${n.channels ?? 0}</small></button>`).join('')}</div>` : '') +
@@ -74,7 +75,7 @@ async function renderCompetitors() {
       <div class="glass cr-kpi"><b class="teal">${days >= 2 ? crN(t.views_7d) : '—'}</b><span>New views, last 7 days</span></div>
     </div>` +
     (d.topic?.report?.headline ? `<div class="cr-signal"><em>This week's signal</em>${esc(d.topic.report.headline)}</div>` : '') +
-    `<div class="glass cr-rail" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-tab="${k}" class="${CR.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    `<div class="glass cr-rail" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-tab="${k}" class="${CR.tab === k ? 'on' : ''}">${l}${k === 'review' && (CR.review || []).length ? `<small class="cr-count">${CR.review.length}</small>` : ''}</button>`).join('')}</div>
     <div class="cr-bar">
       <div class="seg" id="cr-period">${CR_PERIODS.map(([k, l]) => `<button data-v="${k}" class="${CR.period === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <select class="inp cr-sel" id="cr-chan" aria-label="Channel"><option value="">All channels (${(d.channels || []).length})</option>${(d.channels || []).map((c) => `<option value="${esc(c.id)}" ${CR.chan === c.id ? 'selected' : ''}>${esc(c.title || c.id)}</option>`).join('')}</select>
@@ -129,6 +130,17 @@ function crComments() {
   const mood = { positive: '', mixed: 'sun', negative: 'rose' };
   return '<div class="cr-cards">' + list.slice(0, CR.shown).map((x) => { const r = d.comments[x.id]; return `<article class="glass cr-card"><h3>${esc(x.title)}</h3><p class="hint">${esc(crCh(x.channel_id))} · ${crN(x.views)} views · ${crX(x.outlier)} <span class="pill ${mood[r.mood] ?? 'grey'}">${esc(r.mood || '')}</span></p>${crInsight(x.id, `<div class="cr-foot"><a href="${crYt(x.id)}" target="_blank" rel="noopener">Watch on YouTube <i class="ti ti-external-link"></i></a></div>`)}</article>`; }).join('') + '</div>';
 }
+/* Waiting list: channels AI discovery found and approved. Nothing here is tracked until a person presses Track. */
+function crReview() {
+  const list = CR.review || [];
+  if (!list.length) return '<div class="glass card empty"><i class="ti ti-checks"></i><b>The waiting list is empty</b>When AI finds a new channel for this tab, it waits here for your yes before it is tracked.</div>';
+  return '<div class="cr-cards">' + list.map((c) => `<article class="glass cr-card" data-rv="${esc(c.id)}"><h3>${esc(c.title || c.id)}</h3>
+    <p class="hint">${c.subscribers != null ? crN(c.subscribers) + ' subscribers · ' : ''}found ${crAgo(c.found_at)}</p>
+    <p><b>Best recent video:</b> ${esc(c.sample || '—')} · ${crN(c.best_views)} views</p>
+    ${c.note ? `<p class="hint">AI check: ${esc(c.note)}${c.confidence != null ? ` (${Math.round(Number(c.confidence) * 100)}% sure)` : ''}</p>` : ''}
+    <div class="cr-rv"><a class="btn btn-ghost btn-sm" href="https://www.youtube.com/channel/${encodeURIComponent(c.id)}/videos" target="_blank" rel="noopener"><i class="ti ti-brand-youtube"></i>Open on YouTube</a>
+      <button class="btn btn-primary btn-sm" data-rv-ok="${esc(c.id)}"><i class="ti ti-radar-2"></i>Track</button><button class="btn btn-ghost btn-sm" data-rv-no="${esc(c.id)}">Not a competitor</button></div></article>`).join('') + '</div>';
+}
 function crTopics() {
   const d = CR.data, t = d.topic;
   const btn = `<div class="cr-bar"><button class="btn btn-primary" id="cr-gen"><i class="ti ti-sparkles"></i>Generate a new report</button><span class="hint">A new report also arrives every Monday morning.</span></div>`;
@@ -145,7 +157,7 @@ function crTopics() {
 function crBody() {
   const d = CR.data, tab = CR.tab, note = $('#cr-note');
   const video = CR_VIDEO_TABS.includes(tab);
-  $('#cr-period').hidden = tab !== 'hits'; $('#cr-q').hidden = tab === 'channels' || tab === 'topics'; $('#cr-chan').hidden = tab === 'topics';
+  $('#cr-period').hidden = tab !== 'hits'; $('#cr-q').hidden = tab === 'channels' || tab === 'topics' || tab === 'review'; $('#cr-chan').hidden = tab === 'topics' || tab === 'review';
   $('#cr-filters').hidden = !video && tab !== 'channels';
   document.querySelectorAll('#cr-filters .cr-f').forEach((s) => { s.hidden = !video && !CR_CH_FILTERS.includes(s.dataset.f); s.classList.toggle('on', !!CR.f[s.dataset.f]); });
   $('#cr-reset').hidden = !crActive();
@@ -153,6 +165,7 @@ function crBody() {
   if (video) return crList();
   let html;
   if (tab === 'channels') { html = crChannels(); note.textContent = 'Typical views = the median of each channel\'s last 30 long videos. Outlier scores are measured against it. Shorts are not tracked.'; }
+  else if (tab === 'review') { html = crReview(); note.textContent = 'Channels that AI discovery found for this tab. A channel is only tracked after you press Track; "Not a competitor" removes it from the list for good.'; }
   else if (tab === 'comments') html = crComments();
   else html = crTopics();
   $('#cr-body').innerHTML = html;
@@ -195,6 +208,18 @@ function crBind() {
   $('#cr-body').onclick = async (e) => {
     const more = e.target.closest('#cr-more');
     if (more) { if (CR_VIDEO_TABS.includes(CR.tab)) { more.disabled = true; more.textContent = 'Loading…'; crList(true); } else { CR.shown += 40; crBody(); } return; }
+    const rv = e.target.closest('[data-rv-ok],[data-rv-no]');
+    if (rv) {
+      const track = rv.dataset.rvOk != null, id = track ? rv.dataset.rvOk : rv.dataset.rvNo;
+      rv.closest('.cr-rv').querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      const { error } = await sb.rpc('ca_discovery_decide', { p_channel: id, p_track: track });
+      if (error) { toast('Could not save: ' + error.message); rv.closest('.cr-rv').querySelectorAll('button').forEach((b) => { b.disabled = false; }); return; }
+      CR.review = (CR.review || []).filter((c) => c.id !== id);
+      toast(track ? 'Tracking — its videos arrive in a few minutes' : 'Removed from the waiting list');
+      if (track) { CR.at = 0; if (CR.niches) CR.niches = null; }
+      renderCompetitors();
+      return;
+    }
     const rm = e.target.closest('[data-rm]');
     if (rm) {
       if (!await confirmDialog('Stop tracking this channel?', 'Its videos leave the lists. You can add it again later.', 'Remove channel')) return;

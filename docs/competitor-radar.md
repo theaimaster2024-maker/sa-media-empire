@@ -27,3 +27,10 @@ Page: `#/competitors` (owner and managers). Files: `competitors.js`, `competitor
 - Country is the channel's own setting on YouTube; many channels leave it empty ("Country not set").
 - AI-found channels (`discovered = true`) are part of Competitor Radar, the same as in Video Feed. Use the source filter to hide them.
 - SQL for all of this: `supabase/sql/competitor-radar-filters.sql`.
+
+## Waiting list (added 18 Dec 2026)
+- AI discovery no longer adds channels by itself. A channel that passes the Gemini check gets status `review` in `ca_discovery` and shows on the **Waiting list** tab (count badge on the tab).
+- **Track** adds it to `ca_channels` (`discovered = true`) and starts a refresh; **Not a competitor** sets `rejected`, so discovery never offers it again. Both go through `rpc('ca_discovery_decide', {p_channel, p_track})`; the list is `rpc('ca_discovery_list', {p_niche})`.
+- How it is enforced: the edge function `competitor-sync` is unchanged. Two triggers (`ca_channels_review_gate`, `ca_discovery_review_gate`, function `ca_discovery_gate`) stop its automatic insert and turn its `added` into `review`. `ca_discovery_decide` sets `ca.approve` for its own transaction to pass them.
+- Channels added by hand (Add channels, Track this channel on a watch page) are not affected.
+- SQL: `supabase/sql/competitor-waiting-list.sql`.
