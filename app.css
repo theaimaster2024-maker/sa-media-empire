@@ -1424,3 +1424,8 @@ body.pg-hisab .hz-main .list>.li>div[style*="height:6px"]>div{background:linear-
 .ss-track i{display:block;height:100%;border-radius:5px;background:var(--teal)}
 .ss-note{margin:16px 0 0;font-size:12.5px;color:var(--ink-3,#7b8c8a);display:flex;gap:6px;align-items:flex-start}
 @media (max-width:760px){.ss-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.ss-cols{grid-template-columns:1fr}}
+.ss-full{margin-top:16px;max-width:980px}
+.ss-mini .ss-tile{padding:10px 14px}
+.ss-mini .ss-tile b{font-size:22px}
+.ss-mini .ss-tile.on{background:rgba(255,255,255,.55);border-color:rgba(255,255,255,.8);color:inherit}
+.ss-mini .ss-tile.on small,.ss-mini .ss-tile.on span{color:var(--ink-3,#7b8c8a)}
