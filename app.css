@@ -1332,3 +1332,20 @@ button.hz-cell.tot{cursor:pointer}
 .hz-part.neg{background:rgba(255,255,255,.7);border:1px dashed rgba(170,50,60,.45);color:#9B2C3A}
 .hz-part.neg b{color:#9B2C3A}
 .hz-part.neg em{background:#9B2C3A;color:#fff}
+
+/* Owner colours v5: futuristic two-tone gradients with a soft glow. Personal cyan to blue, SA Media indigo to violet, own channel magenta to pink */
+:root{--pc-personal:#00B8F5;--pc-personal-2:#3B6BFF;--pc-business:#6A4DFF;--pc-business-2:#B14DFF;--pc-own:#FF3D9A;--pc-own-2:#FF7AC3}
+.hz-cell small i,.hz-cell:nth-child(2) small i,.hz-cell:nth-child(3) small i,.hz-cell.tot small i{color:#fff;background:linear-gradient(140deg,var(--c),var(--c2,var(--c)));box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 10px 20px -9px color-mix(in srgb,var(--c2,var(--c)) 90%,transparent)}
+.hz-cell.on{background:linear-gradient(180deg,#fff,color-mix(in srgb,var(--c2,var(--c)) 8%,#fff));border-color:color-mix(in srgb,var(--c2,var(--c)) 30%,transparent);box-shadow:0 1px 0 #fff inset,0 16px 30px -18px color-mix(in srgb,var(--c2,var(--c)) 75%,rgba(21,48,46,.5))}
+.hz-cell.on::after{background:linear-gradient(90deg,transparent,var(--c),var(--c2,var(--c)),transparent)}
+.hz-share i{background:linear-gradient(90deg,var(--c),var(--c2,var(--c)));box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 14px -2px color-mix(in srgb,var(--c2,var(--c)) 70%,transparent)}
+.hz-legend i,.hz-dot,.hz-part i{background:linear-gradient(140deg,var(--c),var(--c2,var(--c)));box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 16%,transparent),0 0 8px color-mix(in srgb,var(--c2,var(--c)) 60%,transparent)}
+.hz-legend span:not(.hint),.hz-part{background:color-mix(in srgb,var(--c) 8%,rgba(255,255,255,.8));border-color:color-mix(in srgb,var(--c2,var(--c)) 24%,transparent);color:color-mix(in srgb,var(--c2,var(--c)) 45%,#10201f)}
+.hz-legend span:not(.hint) b{color:color-mix(in srgb,var(--c2,var(--c)) 60%,#10201f)}
+.hz-part em{background:color-mix(in srgb,var(--c2,var(--c)) 14%,#fff);color:color-mix(in srgb,var(--c2,var(--c)) 62%,#10201f)}
+.hz-part.neg{background:rgba(255,255,255,.7);border:1px dashed rgba(170,50,60,.45);color:#9B2C3A}
+.hz-part.neg em{background:#9B2C3A;color:#fff}
+.hz-slab .slab-label::before{background:linear-gradient(140deg,var(--c,var(--teal)),var(--c2,var(--c,var(--teal))));box-shadow:0 0 0 3px color-mix(in srgb,var(--c,var(--teal)) 16%,transparent),0 0 10px color-mix(in srgb,var(--c2,var(--teal)) 55%,transparent)}
+.hz-slab{background:linear-gradient(135deg,rgba(255,255,255,.9),rgba(255,255,255,.5) 55%,color-mix(in srgb,var(--c2,var(--c,var(--teal))) 13%,rgba(255,255,255,.5)))}
+.hz-slab::after{background:radial-gradient(circle,color-mix(in srgb,var(--c2,var(--c,var(--teal))) 22%,transparent),transparent 65%)}
+body.pg-hisab .hz-main .list>.li>div[style*="height:6px"]>div{background:linear-gradient(90deg,var(--c,var(--teal)),var(--c2,var(--c,var(--teal))))!important}
