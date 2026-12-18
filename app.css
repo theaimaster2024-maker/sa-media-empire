@@ -1327,23 +1327,8 @@ button.hz-cell.tot{cursor:pointer}
 .pill .hz-dot{box-shadow:none}
 .hz-slab .slab-label::before{background:linear-gradient(140deg,color-mix(in srgb,var(--c,var(--teal)) 75%,#fff),var(--c,var(--teal)));box-shadow:0 0 0 3px color-mix(in srgb,var(--c,var(--teal)) 18%,transparent)}
 
-/* Owner colours v3: quiet tones from the site's own palette (teal, slate blue, sand) instead of bright ones */
-:root{--pc-personal:#0E7C74;--pc-business:#3F6B94;--pc-own:#BE9550}
-.hz-cell small i,.hz-cell:nth-child(2) small i,.hz-cell:nth-child(3) small i,.hz-cell.tot small i{color:color-mix(in srgb,var(--c) 88%,#0d2422);background:color-mix(in srgb,var(--c) 13%,rgba(255,255,255,.9));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 18%,transparent)}
-.hz-cell.on{background:rgba(255,255,255,.94);border-color:rgba(255,255,255,.9);box-shadow:0 1px 0 #fff inset,0 12px 26px -18px rgba(21,48,46,.55)}
-.hz-cell.on::after{left:22px;right:auto;width:28px;height:3px;bottom:6px;border-radius:3px;background:var(--c)}
-.hz-cell.on small{color:var(--ink)}
-.hz-share{height:8px;gap:3px;margin:12px 14px 0}
-.hz-share i{background:var(--c);box-shadow:none;opacity:.9}
-.hz-legend span:not(.hint){padding:0;border:0;background:none;color:var(--ink-2);font-weight:600}
-.hz-legend span:not(.hint) b{color:var(--ink)}
-.hz-legend{gap:6px 20px;margin:10px 16px 0}
-.hz-legend i,.hz-dot,.hz-part i{background:var(--c);box-shadow:none}
-.hz-part{padding:0;border:0;background:none;color:var(--ink-2);font-weight:600}
-.hz-parts{gap:6px 18px}
-.hz-part em{background:rgba(21,48,46,.06);color:var(--ink-2)}
-.hz-part.neg{background:none;border:0;color:#8E2F42}
-.hz-part.neg em{background:var(--rose-soft);color:#8E2F42}
-.hz-slab .slab-label::before{background:var(--c,var(--teal));box-shadow:none}
-.hz-slab{background:linear-gradient(135deg,rgba(255,255,255,.9),rgba(255,255,255,.52) 60%,color-mix(in srgb,var(--c,var(--teal)) 9%,rgba(255,255,255,.5)))}
-.hz-slab::after{background:radial-gradient(circle,color-mix(in srgb,var(--c,var(--teal)) 14%,transparent),transparent 65%)}
+/* Owner colours v4: the gradient tiles and glossy bars again, in jewel tones that sit on the mint-to-lavender glass: sapphire, amethyst, rose */
+:root{--pc-personal:#3D74E8;--pc-business:#7A58EE;--pc-own:#E0568C}
+.hz-part.neg{background:rgba(255,255,255,.7);border:1px dashed rgba(170,50,60,.45);color:#9B2C3A}
+.hz-part.neg b{color:#9B2C3A}
+.hz-part.neg em{background:#9B2C3A;color:#fff}
