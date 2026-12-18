@@ -1184,3 +1184,44 @@ button.sy-tick:hover{color:var(--teal)}
 .h-chat.h-min .card-h{margin:0;gap:14px}
 .h-chat.h-min .card-h h2{cursor:pointer;font-size:15px}
 .h-chat.h-min .card-h .icon-btn:not(#h-minbtn){display:none}
+
+/* Hisab page: compact layout for laptop screens. One strip is both the summary and the tabs. */
+body.pg-hisab .page-head{margin-bottom:14px;align-items:center}
+body.pg-hisab .page-head h1{font-size:30px;letter-spacing:-.8px}
+body.pg-hisab .page-head p{margin-top:2px;font-size:13px}
+body.pg-hisab .page-head .actions{display:flex;align-items:center;gap:8px}
+body.pg-hisab .stack,body.pg-hisab .row{gap:14px}
+body.pg-hisab .card{padding:18px 20px}
+body.pg-hisab .card-h{margin-bottom:12px}
+body.pg-hisab .kpi{padding:15px 18px}
+body.pg-hisab .kpi strong{font-size:22px;margin:6px 0 1px}
+.hz-per{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:99px;background:rgba(255,255,255,.7);border:1px solid rgba(21,48,46,.08);font-weight:650;font-size:13px;color:var(--ink-2);white-space:nowrap}
+.hz-per i{color:var(--teal);font-size:15px}
+.hz-pop{min-width:236px;padding:8px}
+.hz-pop small{padding:6px 12px 3px;color:var(--ink-3);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+.hz-pop button{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hz-pop button.on{color:var(--teal-deep);background:var(--teal-soft)}
+.hz-pop hr{border:0;border-top:1px solid var(--hair);margin:6px 4px}
+.hz-f{display:flex;align-items:center;gap:8px;padding:4px 12px;font-size:13px;font-weight:600}
+.hz-f span{width:44px;color:var(--ink-2)}
+.hz-f input{flex:1;min-width:0;height:32px;border:1px solid var(--hair);border-radius:9px;padding:0 8px;background:#fff}
+.hz-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:6px;margin-bottom:14px;border-radius:24px}
+.hz-cell{padding:12px 18px;border-radius:19px;border:0;background:none;text-align:left;cursor:pointer;position:relative;min-width:0;transition:background .15s}
+.hz-cell:hover{background:rgba(255,255,255,.45)}
+.hz-cell small{display:flex;align-items:center;gap:6px;color:var(--ink-2);font-weight:650;font-size:12px}
+.hz-cell small i{color:var(--teal);font-size:15px}
+.hz-cell b{display:block;font-family:var(--num);font-weight:700;font-size:23px;letter-spacing:-.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hz-cell.on{background:rgba(255,255,255,.92);box-shadow:0 1px 0 #fff inset,0 8px 20px -12px rgba(21,48,46,.5)}
+.hz-cell.on small{color:var(--teal-deep)}
+.hz-cell.tot{cursor:default;background:rgba(21,48,46,.045)}
+.hz-cell.tot small i{color:var(--sun)}
+.hz-slab{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:30px;align-items:center;padding:20px 26px}
+.hz-slab .money-xl{font-size:clamp(32px,3vw,44px);letter-spacing:-1.2px;margin:6px 0 0}
+.hz-slab .h-accs{margin-top:0;justify-content:flex-end}
+.hz-slab>p{grid-column:1/-1}
+.hz-slab::after{width:240px;height:240px;right:-70px;top:-110px}
+@media (max-width:1180px){.hz-slab{grid-template-columns:1fr;row-gap:14px}.hz-slab .h-accs{justify-content:flex-start}}
+@media (max-width:760px){.hz-sum{grid-template-columns:repeat(2,minmax(0,1fr))}.hz-per{display:none}}
+.hz-slab .h-accs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.hz-slab .h-acc{min-width:0;padding:8px 12px}
+.hz-slab .h-acc b{white-space:nowrap}
