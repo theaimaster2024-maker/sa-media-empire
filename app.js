@@ -176,7 +176,7 @@ function entries(){
 function entryRow(x,{menu=true}={}){
   const ch=chName(x.channel_id);
   const status=x.rejected?'<span class="pill grey">Rejected</span>':!x.done?(x.kind==='in'?'<span class="pill sun">Waiting</span>':'<span class="pill sun">Not paid</span>'):'';
-  return `<div class="li"><div class="li-ic ${x.kind}"><i class="ti ${x.kind==='in'?'ti-arrow-down-left':'ti-arrow-up-right'}"></i></div>
+  return `<div class="li${x.rejected?' li-rej':''}"><div class="li-ic ${x.kind}"><i class="ti ${x.kind==='in'?'ti-arrow-down-left':'ti-arrow-up-right'}"></i></div>
   <div style="min-width:0"><div class="li-t">${esc(x.title)}</div><div class="li-s">${fmtDate(x.date)}${ch?' — '+esc(ch):''}${x.sub&&x.sub!==x.title?' — '+esc(x.sub):''}</div></div>
   <div style="display:flex;align-items:center;gap:8px">${status}<span class="amt ${x.kind}">${x.kind==='in'?'+':'−'}${taka(x.amount)}</span></div>
   ${menu?`<details class="menu"><summary class="icon-btn" aria-label="Options"><i class="ti ti-dots"></i></summary><div class="menu-pop">
@@ -294,7 +294,7 @@ function ytStats(c){
   if(!c.youtube_url)return `<div class="yt-stats empty-yt"><i class="ti ti-brand-youtube"></i>Add the YouTube link to get daily stats</div>`;
   const wk=c.views_7d===null||c.views_7d===undefined?'<span class="hint">after 7 days</span>':cnt(c.views_7d);
   const sg=c.subs_7d?`<em class="${c.subs_7d>=0?'pos':'neg'}">${c.subs_7d>0?'+':''}${cnt(c.subs_7d)}</em>`:'';
-  return `<div class="yt-stats"><div><small>Subscribers</small><b>${cnt(c.subscriber_count)}${sg}</b></div><div><small>Views, last 7 days</small><b>${wk}</b></div><div><small>Total views</small><b>${cnt(c.view_count)}</b></div></div>
+  return `<div class="yt-stats"><div><small>Subscribers</small><b>${cnt(c.subscriber_count)}${sg}</b></div><div><small>Views, 7 days</small><b>${wk}</b></div><div><small>Total views</small><b>${cnt(c.view_count)}</b></div></div>
   <div class="yt-when${c.stats_error?' bad':''}">${c.stats_error?`<i class="ti ti-alert-triangle"></i>${esc(c.stats_error)}`:`<i class="ti ti-refresh"></i>Updated ${agoText(c.stats_updated_at)}`}</div>`;
 }
 async function refreshChannelStats(id){
@@ -312,9 +312,9 @@ function channelTile(c){
   const now=monthKey(todayISO());
   const t=totals(i=>i.channel_id===c.id,e=>e.channel_id===c.id);
   const tm=totals(i=>i.channel_id===c.id&&monthKey(i.date)===now,e=>e.channel_id===c.id&&monthKey(expDate(e))===now);
-  const p=partnerFor(c);
-  return `<a class="glass ch-tile" href="#/channel/${c.id}"><div class="ch-top">${avatar(c)}<div><div class="ch-name">${esc(c.name)}</div><div class="ch-meta">${n(c.subscriber_count).toLocaleString('en-IN')} subscribers${p?` — ${p.share}% with ${esc(p.name)}`:''}</div></div>${c.monetization_status==='monetized'?'<span class="pill">Monetized</span>':'<span class="pill grey">Not monetized</span>'}</div>
-  ${ytStats(c)}<div class="ch-nums"><div><small>Earned, all time</small><b class="pos">${taka(t.inc,{short:true})}</b></div><div><small>Spent, all time</small><b>${taka(t.out,{short:true})}</b></div><div><small>This month</small><b class="${tm.net>=0?'pos':'neg'}">${taka(tm.net,{sign:true,short:true})}</b></div></div></a>`;
+  const p=partnerFor(c),quiet=v=>v?'':' class="zero"';
+  return `<a class="glass ch-tile" href="#/channel/${c.id}"><div class="ch-top">${avatar(c)}<div style="min-width:0"><div class="ch-name">${esc(c.name)}</div><div class="ch-meta">${esc(c.tagline||'YouTube channel')}</div></div><div class="ch-tags">${c.monetization_status==='monetized'?'<span class="pill">Monetized</span>':'<span class="pill grey">Not monetized</span>'}${p?`<span class="pill sun"><i class="ti ti-users-group"></i>${p.share}% ${esc(p.name)}</span>`:''}</div></div>
+  ${ytStats(c)}<div class="ch-nums"><div><small>Earned, all time</small><b${t.inc?' class="pos"':' class="zero"'}>${t.inc?taka(t.inc,{short:true}):'—'}</b></div><div><small>Spent, all time</small><b${quiet(t.out)}>${t.out?taka(t.out,{short:true}):'—'}</b></div><div><small>This month</small><b class="${tm.net>0?'pos':tm.net<0?'neg':'zero'}">${tm.net?taka(tm.net,{sign:true,short:true}):'—'}</b></div></div></a>`;
 }
 function barsChart(months,channelId){
   const end=monthKey(todayISO());const keys=Array.from({length:months},(_,i)=>addMonths(end,i-months+1));
@@ -334,7 +334,8 @@ function renderTransactions(){
     <select class="inp" id="tx-ch"><option value="">All channels</option><option value="none" ${UI.tx.channel==='none'?'selected':''}>Whole business</option>${D.channels.map(c=>`<option value="${c.id}" ${UI.tx.channel===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
     <input class="inp search" id="tx-q" placeholder="Search payee, note or category" value="${esc(UI.tx.q)}">
   </div>
-  <section class="glass card"><div id="tx-sum" class="card-h"></div><div class="list" id="tx-list"></div></section>`;
+  <div class="glass hz-sum sum-flat" id="tx-sum"></div>
+  <section class="glass card tx-card"><div class="list" id="tx-list"></div></section>`;
   $('#tx-type').onclick=e=>{const b=e.target.closest('button');if(!b)return;UI.tx.type=b.dataset.k;document.querySelectorAll('#tx-type button').forEach(x=>x.classList.toggle('on',x===b));drawTx()};
   $('#tx-month').onchange=e=>{UI.tx.month=e.target.value;drawTx()};
   $('#tx-ch').onchange=e=>{UI.tx.channel=e.target.value;drawTx()};
@@ -345,10 +346,19 @@ function filteredTx(){
   const q=UI.tx.q.trim().toLowerCase();
   return entries().filter(x=>(UI.tx.type==='all'||(UI.tx.type==='open'?!x.done&&!x.rejected:x.kind===UI.tx.type))&&(!UI.tx.month||monthKey(x.date)===UI.tx.month)&&(!UI.tx.channel||(UI.tx.channel==='none'?!x.channel_id:x.channel_id===UI.tx.channel))&&(!q||`${x.title} ${x.sub} ${x.cat} ${x.raw.notes} ${chName(x.channel_id)}`.toLowerCase().includes(q)));
 }
+function sumCell(c,icon,label,value,note=''){return `<div class="hz-cell" style="--c:${c}"><small><i class="ti ${icon}"></i>${label}</small><b>${value}</b>${note?`<span class="hint">${note}</span>`:''}</div>`}
 function drawTx(){
-  const rows=filteredTx();const inc=rows.filter(x=>x.kind==='in'&&x.done).reduce((s,x)=>s+x.amount,0),out=rows.filter(x=>x.kind==='out'&&x.done).reduce((s,x)=>s+x.amount,0);
-  $('#tx-sum').innerHTML=`<h2>${rows.length} entr${rows.length===1?'y':'ies'}</h2><span class="sub">In ${taka(inc)} — Out ${taka(out)} — Net <b class="${inc-out>=0?'pos':'neg'}">${taka(inc-out,{sign:true})}</b></span>`;
-  $('#tx-list').innerHTML=rows.map(x=>entryRow(x)).join('')||'<div class="empty"><i class="ti ti-filter-off"></i><b>No entries match</b>Change the filters or add a new entry.</div>';
+  const rows=filteredTx(),sum=(list,k)=>list.filter(x=>x.kind===k&&x.done&&!x.rejected).reduce((s,x)=>s+x.amount,0);
+  const inc=sum(rows,'in'),out=sum(rows,'out'),open=rows.filter(x=>!x.done&&!x.rejected);
+  const scope=[UI.tx.month?monthLabel(UI.tx.month,true):'all months',UI.tx.channel?(UI.tx.channel==='none'?'whole business':chName(UI.tx.channel)):''].filter(Boolean).join(', ');
+  $('#tx-sum').innerHTML=sumCell('#1F9D6E','ti-arrow-down-left','Came in',taka(inc),scope)+sumCell('var(--rose)','ti-arrow-up-right','Went out',taka(out),scope)+
+    sumCell(inc-out>=0?'#1F9D6E':'var(--rose)','ti-scale','Net',`<span class="${inc-out>=0?'pos':'neg'}">${taka(inc-out,{sign:true})}</span>`,'in minus out')+
+    sumCell('var(--teal)','ti-list-details','Entries',rows.length,open.length?`${open.length} waiting or not paid`:'all settled');
+  /* one block per month, each with its own in and out */
+  const groups=[];rows.forEach(x=>{const k=monthKey(x.date)||'';let g=groups[groups.length-1];if(!g||g.k!==k)groups.push(g={k,list:[]});g.list.push(x)});
+  $('#tx-list').innerHTML=groups.map(g=>{const gi=sum(g.list,'in'),go=sum(g.list,'out');
+    return `<div class="tx-month"><b>${g.k?monthLabel(g.k,true):'No date'}</b><span class="hint">${g.list.length} entr${g.list.length===1?'y':'ies'}</span><span class="tx-mt">${gi?`<span class="pos">+${taka(gi)}</span>`:''}${go?`<span>−${taka(go)}</span>`:''}</span></div>`+g.list.map(x=>entryRow(x)).join('')}).join('')
+    ||'<div class="empty"><i class="ti ti-filter-off"></i><b>No entries match</b>Change the filters or add a new entry.</div>';
 }
 function exportCSV(rows=filteredTx()){
   const lines=[['Date','Type','Title','Category / Source','Channel','Amount (BDT)','Status','Description','Method','Reference','Notes']];
@@ -435,8 +445,14 @@ async function deleteEntry(kind,id){
 function renderChannels(){
   const act=D.channels.filter(isActive),old=D.channels.filter(c=>!isActive(c));
   $('#view').innerHTML=head('Channels','What each channel earns and costs. YouTube numbers update by themselves once a day.',`<button class="btn btn-ghost" id="yt-refresh" onclick="refreshChannelStats()"><i class="ti ti-refresh"></i>Refresh stats</button><button class="btn btn-primary" onclick="openChannel()"><i class="ti ti-plus"></i>Add channel</button>`)+
-  `<div class="row r-3">${act.map(channelTile).join('')}</div>
+  `${channelsSum(act)}<div class="row r-3">${act.map(channelTile).join('')}</div>
   ${old.length?`<div class="card-h" style="margin-top:30px"><h2>Closed channels</h2><span class="sub">History stays in every total.</span></div><div class="row r-3">${old.map(channelTile).join('')}</div>`:''}`;
+}
+function channelsSum(act){
+  const now=monthKey(todayISO()),ids=new Set(act.map(c=>c.id)),has=act.filter(c=>c.views_7d!=null);
+  const subs=act.reduce((s,c)=>s+n(c.subscriber_count),0),gain=act.reduce((s,c)=>s+n(c.subs_7d),0),views=has.reduce((s,c)=>s+n(c.views_7d),0);
+  const m=totals(i=>ids.has(i.channel_id)&&monthKey(i.date)===now,e=>ids.has(e.channel_id)&&monthKey(expDate(e))===now);
+  return `<div class="glass hz-sum sum-flat">${sumCell('var(--teal)','ti-brand-youtube','Active channels',act.length,`${act.filter(c=>c.monetization_status==='monetized').length} monetized`)}${sumCell('#1F9D6E','ti-users','Subscribers',cnt(subs),gain?`${gain>0?'+':''}${cnt(gain)} in 7 days`:'all active channels')}${sumCell('var(--teal)','ti-eye','Views, 7 days',has.length?cnt(views):'—',has.length<act.length?`${has.length} of ${act.length} channels counted`:'all active channels')}${sumCell('var(--rose)','ti-arrow-up-right',`Spent, ${monthLabel(now)}`,taka(m.out),m.inc?`${taka(m.inc)} came in`:'on active channels')}</div>`;
 }
 function renderChannel(id){
   const c=D.channels.find(x=>x.id===id);if(!c){$('#view').innerHTML=errorBox('That channel doesn’t exist any more.');return}

@@ -1375,3 +1375,24 @@ body.pg-hisab .hz-main .list>.li>div[style*="height:6px"]>div{background:linear-
 .dz-note{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);padding:13px 20px!important;border-color:rgba(183,128,31,.35)}
 .dz-note i{font-size:20px;color:var(--sun)}
 .dz-note .hint{margin-left:auto}
+
+/* ── Tabs polish: summary strip on list pages, month groups in Transactions, clearer channel tiles ── */
+.sum-flat .hz-cell{cursor:default}
+.sum-flat .hz-cell:hover{background:none}
+.sum-flat .hz-cell{row-gap:0}
+.sum-flat .hz-cell .hint{grid-column:2;display:block;font-size:11.5px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sum-flat .hz-cell small i{grid-row:1/4}
+.tx-card{padding-top:8px}
+.tx-month{display:flex;align-items:baseline;gap:10px;padding:16px 4px 8px;position:sticky;top:0;z-index:2;margin:0 -8px;padding-left:12px;padding-right:12px;border-radius:12px;background:rgba(240,247,246,.9);backdrop-filter:blur(8px)}
+.tx-month b{font-family:var(--serif);font-weight:500;font-size:18px;letter-spacing:-.3px}
+.tx-month .tx-mt{margin-left:auto;display:flex;gap:14px;font-family:var(--num);font-weight:700;font-size:13px;color:var(--ink-2)}
+.tx-month+.li{border-top:0}
+.li-rej{opacity:.5}
+.li-rej .amt{text-decoration:line-through}
+.ch-top{align-items:flex-start}
+.ch-tags{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}
+.ch-tile .ch-tags .pill{margin-left:0}
+.ch-name,.ch-meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.yt-stats small,.ch-nums small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-nums b.zero,.yt-stats b.zero{color:var(--ink-3);font-weight:600}
+@media (max-width:760px){.tx-month{top:0}.tx-month .hint{display:none}.sum-flat .hz-cell{display:block;padding:10px 12px}.sum-flat .hz-cell small{display:block}.sum-flat .hz-cell small i{display:none}.sum-flat .hz-cell b{font-size:19px}}
