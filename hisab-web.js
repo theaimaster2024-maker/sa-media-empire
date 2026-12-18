@@ -113,7 +113,7 @@ function hCatCard(profile,r){
 }
 /* Who owns how much, whatever bank the money sits in. */
 /* One colour per owner, the same everywhere: Personal teal, SA Media amber, own channel violet. */
-const hCol=p=>p==='personal'?'var(--pc-personal)':p==='business'?'var(--pc-business)':p==='all'?'var(--ink-2)':'var(--pc-own)';
+const hCol=p=>p==='personal'?'var(--pc-personal);--c2:var(--pc-personal-2)':p==='business'?'var(--pc-business);--c2:var(--pc-business-2)':p==='all'?'var(--ink-2);--c2:var(--ink-3)':'var(--pc-own);--c2:var(--pc-own-2)';
 const hPct=(v,t)=>t>0?(v/t*100<1&&v>0?'<1':Math.round(v/t*100))+'%':'0%';
 function hOverview(){
   const ks=['personal','business',HO.k],v=ks.map(hProfileTotal),sum=v.reduce((s,x)=>s+x,0),ic=['ti-user','ti-building','ti-brand-youtube'],nm=['Personal','SA Media',HO.l];
