@@ -114,7 +114,7 @@ function hCatCard(profile,r){
 /* Who owns how much, whatever bank the money sits in. */
 function hOverview(){
   const ks=['personal','business',HO.k],v=ks.map(hProfileTotal),sum=v.reduce((s,x)=>s+x,0),ic=['ti-user','ti-building','ti-brand-youtube'],nm=['Personal','SA Media',HO.l];
-  return `<div class="glass hz-sum" id="h-sum" role="tablist">${ks.map((k,i)=>`<button class="hz-cell ${H.tab===k?'on':''}" data-k="${k}" role="tab" aria-selected="${H.tab===k}"><small><i class="ti ${ic[i]}"></i>${esc(nm[i])}</small><b>${hk(v[i])}</b></button>`).join('')}<div class="hz-cell tot" title="All real account balances added together. It always equals the three shares."><small><i class="ti ti-building-bank"></i>All accounts</small><b>${hk(sum)}</b></div>
+  return `<div class="glass hz-sum" id="h-sum" role="tablist">${ks.map((k,i)=>`<button class="hz-cell ${H.tab===k?'on':''}" data-k="${k}" role="tab" aria-selected="${H.tab===k}"><small><i class="ti ${ic[i]}"></i>${esc(nm[i])}</small><b>${hk(v[i])}</b></button>`).join('')}<button class="hz-cell tot ${H.tab==='all'?'on':''}" data-k="all" role="tab" aria-selected="${H.tab==='all'}" title="See how much is in each bank account right now"><small><i class="ti ti-building-bank"></i>All accounts</small><b>${hk(sum)}</b></button>
    <div class="hz-share" aria-hidden="true">${v.map((x,i)=>x>0&&sum>0?`<i style="width:${(x/v.filter(y=>y>0).reduce((a,b)=>a+b,0)*100).toFixed(2)}%;background:var(--hc${i+1})"></i>`:'').join('')}</div></div>`;
 }
 /* The SA Media book (same number as the Dashboard) against what the accounts say. USDT is held apart: its cost was booked when it was bought. */
@@ -171,7 +171,7 @@ async function renderHisab(){
      <hr><small>One month</small><label class="hz-f"><span>Month</span><input type="month" id="h-pm" value="${pk==='month'?esc(r0.from.slice(0,7)):''}"></label>
      <hr><small>Custom dates</small><label class="hz-f"><span>From</span><input type="date" id="h-pf" value="${pk==='custom'?esc(r0.from):''}"></label><label class="hz-f"><span>To</span><input type="date" id="h-pt" value="${pk==='custom'?esc(r0.to):''}"></label>
      <button class="on" id="h-pgo" style="justify-content:center;margin-top:4px">Show these dates</button></div></details>`;
-  $('#view').innerHTML=head('Hisab',`${biz?'SA Media business money.':H.tab===HO.k?esc(HO.l)+' money, kept apart from Personal and Business.':'Your personal money. Only you can see this.'} <span class="hint">${H.acc.length?`Phone synced ${hLastSync()}`:'Waiting for the phone app to sync.'}</span>`,
+  $('#view').innerHTML=head('Hisab',`${H.tab==='all'?'Every bank account and wallet as it stands right now.':biz?'SA Media business money.':H.tab===HO.k?esc(HO.l)+' money, kept apart from Personal and Business.':'Your personal money. Only you can see this.'} <span class="hint">${H.acc.length?`Phone synced ${hLastSync()}`:'Waiting for the phone app to sync.'}</span>`,
     `${perMenu}<button class="icon-btn" title="${H.hide?'Show':'Hide'} amounts" onclick="H.hide=!H.hide;localStorage.setItem('hisab-hide',H.hide?'1':'0');renderHisab()"><i class="ti ${H.hide?'ti-eye-off':'ti-eye'}"></i></button>
      <button class="icon-btn" title="Refresh" onclick="hisabReload()"><i class="ti ti-refresh"></i></button><button class="btn btn-primary" onclick="hisabAdd()"><i class="ti ti-plus"></i>Add</button>`)+
   `${hOverview()}
@@ -183,8 +183,24 @@ async function renderHisab(){
   $('#h-pgo').onclick=()=>{const a=$('#h-pf').value,b=$('#h-pt').value;if(!a&&!b)return toast('Pick a From or To date first');setPer({k:'custom',from:a||b,to:b||a})};
   bindHisabList();bindChat();
 }
+/* Every real account as it stands now, and whose money is inside it. */
+function hisabAll(){
+  const rows=H.acc.filter(a=>!a.archived).map(a=>{const sh=H.shares.filter(x=>x.account_client_id===a.client_id&&Math.abs(n(x.amount))>=0.5),real=n(a.balance)+sh.reduce((s,x)=>s+n(x.amount),0);
+    const parts=[[a.profile,n(a.balance)],...sh.map(x=>[x.profile,n(x.amount)])].filter(([,v],i)=>Math.abs(v)>=0.5||(!i&&!sh.length));return {a,real,parts}}).sort((x,y)=>y.real-x.real);
+  const total=rows.reduce((s,r)=>s+r.real,0),nm=p=>p==='business'?'SA Media':(H_NAME[p]||p),col={personal:'var(--hc1)',business:'var(--hc2)'};
+  return `<section class="glass slab hz-slab"><div class="hz-total"><div class="slab-label">In all accounts right now</div><div class="money-xl">${H.hide?'•••••':`<span class="cur">৳</span>${Math.round(total).toLocaleString('en-IN')}`}</div></div>
+    <div class="h-accs">${rows.map(r=>`<div class="h-acc"><small>${esc(r.a.name)}</small><b>${hk(r.real)}</b></div>`).join('')}</div></section>
+  <section class="glass card"><div class="card-h"><h2>Each account, and whose money is in it</h2><span class="sub">Real balance = all parts added. A minus part means that person has used someone else’s money from this account.</span></div>
+   <div class="list">${rows.map(r=>{const pos=r.parts.filter(([,v])=>v>0).reduce((s,[,v])=>s+v,0),off=r.a.bank_balance!=null&&Math.abs(n(r.a.bank_balance)-r.real)>=1;
+     return `<div class="li hz-accrow"><div class="li-ic"><i class="ti ${/bkash|nagad|rocket/i.test(r.a.name+' '+(r.a.provider||''))?'ti-device-mobile':/binance|usdt/i.test(r.a.name+' '+(r.a.provider||''))?'ti-currency-bitcoin':'ti-building-bank'}"></i></div>
+      <div style="min-width:0"><div class="li-t">${esc(r.a.name)}${off?` <span class="pill sun" title="The phone last saw this balance from the bank">Bank says ${hk(r.a.bank_balance)}</span>`:''}</div>
+       <div class="hz-parts">${r.parts.map(([p,v])=>`<span class="hz-part ${v<0?'neg':''}"><i style="background:${col[p]||'var(--hc3)'}"></i>${esc(nm(p))} <b>${hk(v)}</b></span>`).join('')}</div>
+       <div class="hz-share" style="margin:8px 0 0">${r.parts.filter(([,v])=>v>0).map(([p,v])=>`<i style="width:${(v/pos*100).toFixed(2)}%;background:${col[p]||'var(--hc3)'}"></i>`).join('')}</div></div>
+      <b class="hz-real">${hk(r.real)}</b><button class="btn btn-ghost btn-sm" onclick="hisabSplit('${r.a.client_id}')">Edit split</button></div>`}).join('')||'<div class="empty">No accounts yet. Add balances in the phone app.</div>'}
+    <div class="li hz-accrow"><div class="li-ic"><i class="ti ti-sum"></i></div><div class="li-t">Total</div><b class="hz-real">${hk(total)}</b><span></span></div></div></section>`;
+}
 function bindHisabSum(){const s=$('#h-sum');if(s)s.onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;H.tab=b.dataset.k;localStorage.setItem('hisab-tab',H.tab);H.f='all';renderHisab()}}
-function hisabMain(){return H.tab==='business'?hisabBusiness():H.tab===HO.k?hisabOwn():hisabPersonal()}
+function hisabMain(){return H.tab==='all'?hisabAll():H.tab==='business'?hisabBusiness():H.tab===HO.k?hisabOwn():hisabPersonal()}
 const H_NAME={personal:'Personal',business:'Business'};
 function hLastSync(){const t=[...H.acc,...H.tx].map(x=>x.updated_at).sort().pop();return t?txTime(t):'—'}
 
@@ -327,6 +343,7 @@ function hisabEdit(id){
   });
 }
 function hisabAdd(){
+  if(H.tab==='all'){H.tab='personal';localStorage.setItem('hisab-tab','personal');renderHisab()}
   const biz=H.tab==='business',accs=H.acc.filter(a=>a.profile===H.tab||a.mixed||H.shares.some(x=>x.account_client_id===a.client_id&&x.profile===H.tab));
   dialog(`<form class="dlg-body" id="h-add"><h2>Add to Hisab</h2><p class="dlg-sub">For money the phone didn’t see (cash, etc.). It shows up in the app too.</p><div class="grid2">
    <label class="fld"><span>Type</span><select class="inp" name="dir"><option value="out">Money out</option><option value="in">Money in</option></select></label>
