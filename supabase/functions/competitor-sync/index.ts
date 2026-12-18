@@ -374,11 +374,12 @@ async function classifyChannel(id: string, short = false) {
   const items = (j.items || []).map((i: any) => ({ t: i.snippet.title, img: i.snippet.thumbnails?.medium?.url || i.snippet.thumbnails?.default?.url })).filter((i: any) => i.img);
   if (!items.length) return { animated_3d: false, note: 'no uploads' };
   return await geminiImages(`These are the ${items.length} latest video thumbnails of one YouTube channel. Titles: ${items.map((i: any) => i.t).join(' | ')}.
-Answer ONLY JSON: {"animated_3d": true if the videos mainly show 3D-animated/CGI scenes or characters (not a real person or real footage, not 2D cartoon, not still AI images), "female": true if the main character is a woman, "workout": true if it is exercise/workout content, "explainer": true if the videos explain facts, "what happens if / what if" scenarios, how things work, animal, body, history or myth stories, "real_person": true if a real human or real footage appears instead, "confidence": 0-1, "note": "5 words"}`, items.slice(0, 4).map((i: any) => i.img));
+Answer ONLY JSON: {"animated_3d": true if the videos mainly show 3D-animated/CGI scenes or characters (not a real person or real footage, not 2D cartoon, not still AI images), "female": true if the main character is a woman, "workout": true if it is exercise/workout content, "explainer": true if the videos explain facts, "what happens if / what if" scenarios, how things work, animal, body, history or myth stories, "animal": true if the videos are mainly about animals (also dinosaurs, sea creatures, insects or animal-like myth creatures), "real_person": true if a real human or real footage appears instead, "confidence": 0-1, "note": "5 words"}`, items.slice(0, 4).map((i: any) => i.img));
 }
 const fits = (rule: string | null, v: any) => {
   if (!v?.animated_3d) return false;
   if (rule === 'explainer_3d') return !!v.explainer && !v.workout && !v.real_person;
+  if (rule === 'animal_3d') return !!v.animal && !v.workout && !v.real_person;
   return !!v.workout && (rule === 'female_3d' ? !!v.female : rule === 'male_3d' ? !v.female : true);
 };
 

@@ -43,12 +43,19 @@ if (!window.fdChBound) {
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(e); }, true);
 }
 
+/* Shorts get YouTube's vertical thumbnail (oar2.jpg); if a Short has none, the normal one fills the tall frame. */
+const fdTall = (v) => !!v.is_short;
+const fdThumbImg = (v) => {
+  const img = fdImg(v.thumb); if (!img) return '';
+  if (!fdTall(v)) return `<img loading="lazy" alt="" src="${esc(img)}">`;
+  return `<img loading="lazy" alt="" src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/oar2.jpg" onerror="this.onerror=null;this.src='${esc(img)}'">`;
+};
 /* One YouTube-style card. opts.rank: rank badge; opts.extra: HTML under the meta line (metric bars etc.). */
 function fdCard(v, opts = {}) {
   const img = fdImg(v.thumb);
   const out = Number(v.outlier) >= 2 ? `<span class="fd-out ${fdOutTier(v.outlier)}">${fdX(v.outlier)}</span>` : '';
-  return `<a class="fd-card" href="#/feed/watch=${encodeURIComponent(v.id)}">
-    <span class="fd-thumb">${img ? `<img loading="lazy" alt="" src="${esc(img)}">` : ''}${opts.rank ? `<span class="fd-rank">#${opts.rank}</span>` : ''}${out}<span class="fd-dur">${esc(fdDur(v.duration_s))}</span></span>
+  return `<a class="fd-card${fdTall(v) ? ' short' : ''}" href="#/feed/watch=${encodeURIComponent(v.id)}">
+    <span class="fd-thumb">${img ? fdThumbImg(v) : ''}${opts.rank ? `<span class="fd-rank">#${opts.rank}</span>` : ''}${out}<span class="fd-dur">${esc(fdDur(v.duration_s))}</span></span>
     <span class="fd-info">${fdChLink(v, fdAvatar(v))}<span class="fd-txt"><b class="fd-title">${esc(v.title)}</b><span class="fd-ch">${fdChLink(v, esc(v.channel || ''))}${fdNew(v)}</span>
       <span class="fd-meta">${fdN(v.views)} views · ${fdAgo(v.published_at)}${v.has_insight ? ' · <i class="ti ti-sparkles"></i>' : ''}</span>
       <span class="fd-kpis"><span class="${fdVphTier(fdStats(v).vph)}" title="Views per hour${fdStats(v).recent ? ', last 24 hours' : ', lifetime average'}"><i class="ti ti-bolt"></i>${fdVph(fdStats(v).vph)} VPH</span>${v.outlier != null ? `<span class="${fdOutTier(v.outlier)}" title="Views ÷ channel's typical views"><i class="ti ti-trending-up"></i>${fdX(v.outlier)}</span>` : ''}${v.gain_7d != null && Number(v.gain_7d) > 0 ? `<span title="New views in the last 7 days">+${fdN(v.gain_7d)} 7d</span>` : ''}</span>${opts.extra || ''}</span></span></a>`;
@@ -212,7 +219,7 @@ async function fdWatch(id) {
     : `<section class="glass fd-ins"><div class="fd-ins-h"><i class="ti ti-sparkles"></i><b>What viewers say</b></div><p class="hint">No AI comment summary for this video yet. New and hit videos are read every night.</p></section>`;
   v.innerHTML = fdWatchShell(x, fdAnalytics(x) + insight);
   window.scrollTo(0, 0);
-  fdUpNext(x.id, niche);
+  fdUpNext(x.id, niche, undefined, x.is_short); // Shorts: up next from the tab itself ("All YouTube" finds long videos only)
 }
 function fdWatchShell(x, body, extraBtn = '') {
   return `<div class="fd-watch">
@@ -275,12 +282,19 @@ async function fdWatchLive(id, niche) {
   fdUpNext(id, niche, d);
 }
 /* Up next: related videos from all of YouTube (on-topic only), endless; falls back to this tab's tracked videos. */
-async function fdUpNext(id, niche, first) {
+async function fdUpNext(id, niche, first, tabOnly) {
   const box = $('#fd-next'), more = $('#fd-next-more'); if (!box) return;
   const seen = new Set([id]);
-  const row = (y) => `<a class="fd-next" href="#/feed/watch=${encodeURIComponent(y.id)}"><span class="fd-thumb">${fdImg(y.thumb) ? `<img loading="lazy" alt="" src="${esc(fdImg(y.thumb))}">` : ''}<span class="fd-dur">${esc(fdDur(y.duration_s))}</span></span>
+  const row = (y) => `<a class="fd-next${fdTall(y) ? ' short' : ''}" href="#/feed/watch=${encodeURIComponent(y.id)}"><span class="fd-thumb">${fdImg(y.thumb) ? fdThumbImg(y) : ''}<span class="fd-dur">${esc(fdDur(y.duration_s))}</span></span>
     <span><b class="fd-title">${esc(y.title)}</b><span class="fd-ch">${fdChLink(y, esc(y.channel))}${y.tracked === false ? ' <span class="fd-new yt">New</span>' : ''}</span><span class="fd-meta">${fdN(y.views)} views · ${y.published_at ? fdAgo(y.published_at) : esc(y.age || '')}${Number(y.outlier) >= 2 ? ` · <em class="${fdOutTier(y.outlier)}">${fdX(y.outlier)}</em>` : ''}</span></span></a>`;
   const add = (list) => { const fresh = (list || []).filter((y) => !seen.has(y.id) && seen.add(y.id)); box.insertAdjacentHTML('beforeend', fresh.map(row).join('')); return fresh.length; };
+  if (tabOnly) {
+    const { data } = await sb.rpc('ca_feed', { p_niche: niche, p_sort: 'for_you', p_offset: Math.floor(Math.random() * 40), p_limit: 24, p_exclude: id });
+    if (!$('#fd-next')) return;
+    box.innerHTML = ''; add(data); more.innerHTML = '';
+    if (!box.children.length) box.innerHTML = '<p class="hint">Nothing else here yet.</p>';
+    return;
+  }
   let cursor = null, busy = false, live = true, empty = 0;
   const loadLive = async () => {
     if (busy || !live) return; busy = true;
