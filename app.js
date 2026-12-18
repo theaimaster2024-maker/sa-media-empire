@@ -213,68 +213,77 @@ document.addEventListener('click',e=>{
 });
 
 /* ── dashboard ─────────────────────────────── */
+/* Dashboard: a summary only. Entries are added on Transactions or through Hisab. */
+function dzBars(rows,total,col){
+  return rows.map(([l,v])=>`<div class="li" style="grid-template-columns:minmax(0,1fr) auto;row-gap:5px"><div class="li-t">${esc(l)}</div><span class="amt">${taka(v)} <small class="hint">${total?Math.round(v/total*100):0}%</small></span>
+    <div class="dz-track"><div style="width:${total?Math.max(2,Math.round(v/total*100)):0}%;--c:${col}"></div></div></div>`).join('');
+}
 function renderDashboard(){
-  const now=monthKey(todayISO()),inMonth=d=>monthKey(d)===now;
+  const today=todayISO(),now=monthKey(today),inMonth=d=>monthKey(d)===now;
   const m=totals(i=>inMonth(i.date),e=>inMonth(expDate(e)));
   const bal=balance();
-  const waiting=D.income.filter(i=>!incReceived(i));const waitingSum=waiting.reduce((s,i)=>s+n(i.amount),0);
   const unpaid=D.expenses.filter(e=>!expPaid(e)&&e.approval_status!=='rejected');const unpaidSum=unpaid.reduce((s,e)=>s+n(e.amount),0);
-  const flowMax=Math.max(m.inc,m.out,1);
   const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Dhaka',hour:'numeric',hour12:false}).format(new Date()));
   const hi=hour<12?'Good morning':hour<17?'Good afternoon':'Good evening';
   const active=D.channels.filter(isActive);
   const partnerDue=active.map(partnerFor).filter(Boolean).reduce((s,p)=>s+Math.max(0,p.due),0);
-  const recent=entries().slice(0,7);
+  const recent=entries().slice(0,6);
   const nextSubs=D.subs.filter(s=>s.status!=='cancelled').slice(0,4);
+  /* pace: the three full months before this one */
+  const prev=[1,2,3].map(k=>{const d=new Date(Number(now.slice(0,4)),Number(now.slice(5,7))-1-k,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')});
+  const pm=prev.map(k=>totals(i=>monthKey(i.date)===k,e=>monthKey(expDate(e))===k)),used=pm.filter(x=>x.inc||x.out);
+  const burn=used.length?used.reduce((s,x)=>s+(x.out-x.inc),0)/used.length:0,runway=burn>0?bal/burn:null;
+  /* this month by category, and each channel since the start */
+  const cats={};D.expenses.filter(e=>expPaid(e)&&inMonth(expDate(e))).forEach(e=>cats[e.category||'Other']=(cats[e.category||'Other']||0)+n(e.amount));
+  const ch={},get=id=>ch[id||'-']||(ch[id||'-']={name:id?(chName(id)||'Channel'):'Whole business',cost:0,inc:0,month:0});
+  D.expenses.filter(expPaid).forEach(e=>{const o=get(e.channel_id);o.cost+=n(e.amount);if(inMonth(expDate(e)))o.month+=n(e.amount)});
+  D.income.filter(incReceived).forEach(i=>{get(i.channel_id).inc+=n(i.amount)});
+  const chRows=Object.values(ch).sort((x,y)=>y.cost-x.cost),g='grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:10px;align-items:center',num='text-align:right;font-variant-numeric:tabular-nums';
+  const cell=(c,icon,label,value,cls='')=>`<div class="hz-cell ${cls}" style="--c:${c}"><small><i class="ti ${icon}"></i>${label}</small><b>${value}</b></div>`;
+  const phone=typeof fromPhone==='function'?fromPhone().length:0;
 
-  $('#view').innerHTML=head(`${hi}, ${esc((profile?.name||'').split(' ')[0])}`,`Here is where the business stands on ${fmtDate(todayISO())}.`,
-    `<button class="btn btn-ghost" onclick="openEntry('in')"><i class="ti ti-plus"></i>Add income</button><button class="btn btn-primary" onclick="openEntry('out')"><i class="ti ti-plus"></i>Add expense</button>`)+
+  $('#view').innerHTML=`<div class="dz">`+head(`${hi}, ${esc((profile?.name||'').split(' ')[0])}`,`SA Media at a glance, ${fmtDate(today)}.`,
+    `<a class="btn btn-ghost" href="#/transactions"><i class="ti ti-arrows-exchange"></i>Transactions</a><a class="btn btn-primary" href="#/hisab"><i class="ti ti-wallet"></i>Hisab</a>`)+
   `<div class="stack">
-   ${typeof fromPhone==='function'&&fromPhone().length?`<a class="glass card" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);padding:14px 20px" href="#/hisab" onclick="localStorage.setItem('hisab-tab','business');H.tab='business'"><i class="ti ti-device-mobile" style="font-size:20px;color:var(--sun)"></i><b>${fromPhone().length} business entr${fromPhone().length===1?'y':'ies'} from the Hisab app need your OK</b><span class="hint" style="margin-left:auto">Review</span></a>`:''}
-   <div class="row r-2-1">
-    <section class="glass slab">
-      <div class="slab-label">Money in the business</div>
-      <div class="money-xl"><span class="cur">৳</span>${Math.round(bal).toLocaleString('en-IN')}</div>
-      <div class="slab-note">Opening balance ${taka(D.settings?.opening_balance)} plus everything received, minus everything paid.</div>
-      <div class="flow">
-        <div class="flow-bar" aria-hidden="true"><span style="width:${m.inc/flowMax*50}%;background:var(--teal)"></span><span style="width:${m.out/flowMax*50}%;background:var(--rose)"></span></div>
-        <div class="flow-legend">
-          <div><small style="--c:var(--teal)">Came in this month</small><strong>${taka(m.inc)}</strong></div>
-          <div><small style="--c:var(--rose)">Went out this month</small><strong>${taka(m.out)}</strong></div>
-          <div><small style="--c:${m.net>=0?'var(--teal)':'var(--rose)'}">Net for ${monthLabel(now,true)}</small><strong class="${m.net>=0?'pos':'neg'}">${taka(m.net,{sign:true})}</strong></div>
-        </div>
-      </div>
-    </section>
-    <section class="glass card pending-card">
-      <div class="card-h" style="margin-bottom:4px"><h2>Waiting to arrive</h2><span class="pill sun">${waiting.length} payout${waiting.length===1?'':'s'}</span></div>
-      <div class="money-md">${taka(waitingSum)}</div>
-      <p class="hint">AdSense and other money you’ve earned but that hasn’t reached the bank yet. It joins the balance when you mark it received.</p>
-      <div class="pending-list">${waiting.slice(0,3).map(i=>`<div class="li" style="grid-template-columns:minmax(0,1fr) auto;padding:8px 0"><div style="min-width:0"><div class="li-t">${esc(chName(i.channel_id)||i.source)}</div><div class="li-s">${fmtDate(i.date)}</div></div><button class="btn btn-ghost btn-sm" onclick="markDone('in','${i.id}')">Mark ${taka(i.amount)} received</button></div>`).join('')||`<button class="btn btn-ghost" onclick="openEntry('in',null,{status:'pending',source:'YouTube AdSense'})"><i class="ti ti-plus"></i>Log AdSense earnings</button>`}</div>
-    </section>
+   ${phone?`<a class="glass card dz-note" href="#/hisab" onclick="localStorage.setItem('hisab-tab','business');H.tab='business'"><i class="ti ti-device-mobile"></i><b>${phone} business entr${phone===1?'y':'ies'} from the phone need your OK</b><span class="hint">Open Hisab</span></a>`:''}
+   <div class="glass hz-sum dz-sum">
+     ${cell('var(--teal)','ti-building-bank','Money in the business',taka(bal),'on')}
+     ${cell('#1F9D6E','ti-arrow-down-left',`Came in, ${monthLabel(now)}`,taka(m.inc))}
+     ${cell('var(--rose)','ti-arrow-up-right',`Went out, ${monthLabel(now)}`,taka(m.out))}
+     ${cell(m.net>=0?'#1F9D6E':'var(--rose)','ti-scale',`Net, ${monthLabel(now)}`,taka(m.net,{sign:true}))}
    </div>
-
+   <div class="dz-cols">
+     <section class="glass slab hz-slab dz-hero" style="--c:var(--teal)">
+       <div class="hz-total"><div class="slab-label">Money in the business</div><div class="money-xl"><span class="cur">৳</span>${Math.round(bal).toLocaleString('en-IN')}</div>
+        <div class="slab-note">Opening ${taka(D.settings?.opening_balance)} + received − paid</div></div>
+       <div class="dz-facts">
+        <div><small>Average spend above income</small><b>${burn>0?taka(burn)+' a month':'None'}</b><span class="hint">last ${used.length||0} full month${used.length===1?'':'s'}</span></div>
+        <div><small>At this pace it lasts</small><b>${runway==null?'—':runway>=24?'2+ years':'about '+(runway<1?'under 1':Math.round(runway))+' month'+(Math.round(runway)===1?'':'s')}</b><span class="hint">${runway==null?'income covers the costs':'if nothing changes'}</span></div>
+        <div><small>Bills not paid yet</small><b>${taka(unpaidSum)}</b><span class="hint">${unpaid.length} open</span></div>
+       </div>
+     </section>
+     <section class="glass card"><div class="card-h"><h2>Last six months</h2><div class="legend"><span style="--c:var(--teal)">In</span><span style="--c:var(--rose)">Out</span></div></div>${barsChart(6)}</section>
+   </div>
+   <div class="dz-cols">
+     <section class="glass card"><div class="card-h"><h2>Channels</h2><a class="btn btn-ghost btn-sm" href="#/channels">All channels</a></div>
+       <div class="list"><div class="li" style="${g}"><small class="hint">Channel</small><small class="hint" style="${num}">${monthLabel(now)}</small><small class="hint" style="${num}">Cost so far</small><small class="hint" style="${num}">Income so far</small></div>
+       ${chRows.slice(0,8).map(o=>`<div class="li" style="${g}"><div class="li-t">${esc(o.name)}</div><span style="${num}">${o.month?taka(o.month):'—'}</span><b style="${num}">${taka(o.cost)}</b><span class="amt in" style="${num}">${o.inc?taka(o.inc):'—'}</span></div>`).join('')||'<div class="empty">No channels yet.</div>'}</div></section>
+     <section class="glass card"><div class="card-h"><h2>Where it went, ${monthLabel(now,true)}</h2><span class="sub">${taka(m.out)} paid</span></div>
+       <div class="list">${dzBars(Object.entries(cats).sort((x,y)=>y[1]-x[1]).slice(0,6),m.out,'var(--rose)')||'<div class="empty">Nothing paid this month yet.</div>'}</div></section>
+   </div>
    <div class="row r-4">
-     ${kpi('ti-receipt','Bills not paid yet',taka(unpaidSum),`${unpaid.length} open`,'rose')}
      ${kpi('ti-users-group','Owed to partners',taka(partnerDue),partnerDue>0?'See partner share':'All settled','sun')}
      ${kpi('ti-repeat','Subscriptions a month',taka(monthlySubs()),`${D.subs.filter(s=>s.status!=='cancelled').length} active`)}
      ${kpi('ti-brand-youtube','Active channels',active.length,`${active.filter(c=>c.monetization_status==='monetized').length} monetized`)}
+     ${kpi('ti-receipt','Paid this month',taka(m.out),`${D.expenses.filter(e=>expPaid(e)&&inMonth(expDate(e))).length} entries`,'rose')}
    </div>
-
-   <section>
-     <div class="card-h"><h2>Channels</h2><a class="btn btn-ghost btn-sm" href="#/channels">All channels</a></div>
-     <div class="row r-3">${active.map(channelTile).join('')||`<div class="glass card empty"><b>No channels yet</b><a href="#/channels">Add your first channel</a></div>`}</div>
-   </section>
-
-   <div class="row r-2-1">
-     <section class="glass card"><div class="card-h"><h2>Last six months</h2><div class="legend"><span style="--c:var(--teal)">In</span><span style="--c:var(--rose)">Out</span></div></div>${barsChart(6)}</section>
+   <div class="dz-cols">
+     <section class="glass card"><div class="card-h"><h2>Latest entries</h2><a class="btn btn-ghost btn-sm" href="#/transactions">See all</a></div>
+       <div class="list">${recent.map(x=>entryRow(x,{menu:false})).join('')||'<div class="empty"><i class="ti ti-notes"></i><b>Nothing recorded yet</b></div>'}</div></section>
      <section class="glass card"><div class="card-h"><h2>Coming up</h2><a class="btn btn-ghost btn-sm" href="#/subscriptions">Manage</a></div>
-       <div class="list">${nextSubs.map(s=>`<div class="li" style="grid-template-columns:36px minmax(0,1fr) auto"><div class="li-ic out"><i class="ti ti-repeat"></i></div><div style="min-width:0"><div class="li-t">${esc(s.service_name)}</div><div class="li-s">${s.next_payment?(s.next_payment<todayISO()?'Overdue since ':'Due ')+fmtDate(s.next_payment):'No date set'}</div></div><span class="amt out">${taka(s.amount)}</span></div>`).join('')||'<div class="empty">No subscriptions tracked yet.</div>'}</div>
-     </section>
+       <div class="list">${nextSubs.map(s=>`<div class="li" style="grid-template-columns:36px minmax(0,1fr) auto"><div class="li-ic out"><i class="ti ti-repeat"></i></div><div style="min-width:0"><div class="li-t">${esc(s.service_name)}</div><div class="li-s">${s.next_payment?(s.next_payment<today?'Overdue since ':'Due ')+fmtDate(s.next_payment):'No date set'}</div></div><span class="amt out">${taka(s.amount)}</span></div>`).join('')||'<div class="empty">No subscriptions tracked yet.</div>'}</div></section>
    </div>
-
-   <section class="glass card"><div class="card-h"><h2>Latest entries</h2><a class="btn btn-ghost btn-sm" href="#/transactions">See all</a></div>
-     <div class="list">${recent.map(x=>entryRow(x)).join('')||'<div class="empty"><i class="ti ti-notes"></i><b>Nothing recorded yet</b>Add your first income or expense.</div>'}</div></section>
-  </div>`;
+  </div></div>`;
 }
 function kpi(icon,label,value,note,tone=''){return `<div class="glass kpi ${tone}"><small><i class="ti ${icon}"></i>${label}</small><strong>${value}</strong><p>${note}</p></div>`}
 function monthlySubs(){return D.subs.filter(s=>s.status!=='cancelled').reduce((s,x)=>s+(x.billing_cycle==='annual'?n(x.amount)/12:n(x.amount)),0)}
