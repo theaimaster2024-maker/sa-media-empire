@@ -48,7 +48,7 @@ async function renderNotebook() {
     (chans.length > 1 ? `<div class="cr-niches">${chans.map((c) => `<button class="cr-nichebtn${c.id === d.channel ? ' on' : ''}" data-nb-ch="${esc(c.id)}">${esc(c.name || c.id)}<small>${c.entries ?? 0}</small></button>`).join('')}</div>` : '') +
     (!d.channel ? '<div class="glass card empty"><i class="ti ti-notebook"></i><b>No notebook yet</b>The first entry appears after the first topic session with Claude.</div>' : '') +
     (b ? `<section class="cr-hero nb-brief"><small>Channel brief · updated ${nbDate(b.updated_at)}</small><h2>${esc(name || b.title || '')}</h2><p>${esc(b.summary || '')}</p>
-      <div class="nb-brief-g">${(b.discussed || []).length ? `<div><h4>Standing facts</h4>${nbList(b.discussed)}</div>` : ''}${(b.decisions || []).length ? `<div><h4>Rules we follow</h4>${nbList(b.decisions)}</div>` : ''}</div></section>` : '') +
+      <div class="nb-brief-g">${(b.discussed || []).length ? `<div><h4>Standing facts</h4>${nbList(b.discussed)}</div>` : ''}${(b.decisions || []).length ? `<div><h4>Rules we follow</h4>${nbList(b.decisions)}</div>` : ''}${(b.learnings || []).length ? `<div><h4>What we know so far</h4>${nbList(b.learnings)}</div>` : ''}</div></section>` : '') +
     (d.channel ? `<h3 class="cr-sec">Sessions and notes, newest first</h3><div class="nb-list">${(d.entries || []).map(nbEntry).join('') || '<div class="glass card empty">No sessions written down yet.</div>'}</div>` : '');
   document.querySelectorAll('[data-nb-ch]').forEach((x) => { x.onclick = () => { if (x.dataset.nbCh === NB.channel) return; NB.channel = x.dataset.nbCh; NB.data = null; renderNotebook(); }; });
   document.querySelectorAll('[data-nb-del]').forEach((x) => { x.onclick = async () => {

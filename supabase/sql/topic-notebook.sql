@@ -92,3 +92,8 @@ revoke all on function public.ca_notebook_delete(bigint) from public, anon;
 grant execute on function public.ca_notebook_list(text) to authenticated, service_role;
 grant execute on function public.ca_notebook_save(jsonb) to authenticated, service_role;
 grant execute on function public.ca_notebook_delete(bigint) to authenticated, service_role;
+
+-- Compact read for Claude (added the same day). See the migration topic_notebook_compact_read:
+--   ca_notebook.digest text  : two or three short lines per week
+--   ca_notebook_read(p_channel, p_full default 2) : brief + lessons, newest p_full weeks in full, older weeks as
+--   digest + picks and results only, team notes from the last 45 days. ca_notebook_save also stores digest.
