@@ -1295,3 +1295,34 @@ button.hz-cell.tot{cursor:pointer}
 .hz-part em{font-style:normal;font-weight:700;font-size:11.5px;padding:1px 7px;border-radius:99px;background:rgba(21,48,46,.07);color:var(--ink-2)}
 .hz-part.neg em{background:var(--rose-soft);color:#8E2F42}
 .pill .hz-dot{width:7px;height:7px}
+
+/* Owner colours, refined: deep jewel tones as soft gradients on glass */
+:root{--pc-personal:#0FA596;--pc-business:#F29D1F;--pc-own:#7C5CF0}
+.hz-sum{padding:10px 10px 12px}
+.hz-cell{border:1px solid transparent}
+.hz-cell small i,.hz-cell:nth-child(2) small i,.hz-cell:nth-child(3) small i,.hz-cell.tot small i{width:40px;height:40px;border-radius:14px;color:#fff;font-size:20px;
+  background:linear-gradient(140deg,color-mix(in srgb,var(--c) 78%,#fff),color-mix(in srgb,var(--c) 86%,#06262b));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 10px 18px -10px color-mix(in srgb,var(--c) 85%,transparent)}
+.hz-cell.on{background:linear-gradient(180deg,#fff,color-mix(in srgb,var(--c) 9%,#fff));border-color:color-mix(in srgb,var(--c) 26%,transparent);
+  box-shadow:0 1px 0 #fff inset,0 14px 28px -18px color-mix(in srgb,var(--c) 70%,rgba(21,48,46,.6))}
+.hz-cell.on::after{content:'';position:absolute;left:18px;right:18px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:linear-gradient(90deg,transparent,var(--c),transparent)}
+.hz-cell.tot{background:rgba(21,48,46,.04)}
+.hz-share{height:10px;gap:4px;margin:12px 12px 0;padding:0;border-radius:99px;overflow:visible;background:none}
+.hz-share i{border-radius:99px;min-width:8px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 80%,#fff),color-mix(in srgb,var(--c) 92%,#06262b));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 12px -7px color-mix(in srgb,var(--c) 90%,transparent)}
+.hz-legend{gap:8px;margin:12px 12px 0}
+.hz-legend span:not(.hint){padding:4px 11px 4px 9px;border-radius:99px;background:color-mix(in srgb,var(--c) 10%,rgba(255,255,255,.75));border:1px solid color-mix(in srgb,var(--c) 20%,transparent);color:color-mix(in srgb,var(--c) 55%,#10201f);font-weight:650}
+.hz-legend span:not(.hint) b{color:color-mix(in srgb,var(--c) 70%,#10201f)}
+.hz-legend i,.hz-dot,.hz-part i{background:linear-gradient(140deg,color-mix(in srgb,var(--c) 80%,#fff),var(--c));box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 16%,transparent)}
+.hz-parts{gap:8px}
+.hz-part{padding:3px 10px 3px 9px;border-radius:99px;background:color-mix(in srgb,var(--c) 9%,rgba(255,255,255,.7));border:1px solid color-mix(in srgb,var(--c) 18%,transparent);color:color-mix(in srgb,var(--c) 50%,#10201f);font-weight:600}
+.hz-part b{color:var(--ink)}
+.hz-part em{background:color-mix(in srgb,var(--c) 16%,#fff);color:color-mix(in srgb,var(--c) 65%,#10201f)}
+.hz-part.neg{background:var(--rose-soft);border-color:rgba(185,70,91,.25);color:#8E2F42}
+.hz-part.neg b{color:#8E2F42}
+.hz-part.neg em{background:#fff;color:#8E2F42}
+.hz-accrow .hz-share{height:8px;margin:10px 0 0}
+.hz-accrow .li-ic{background:rgba(21,48,46,.06);color:var(--ink-2)}
+.pill .hz-dot{box-shadow:none}
+.hz-slab .slab-label::before{background:linear-gradient(140deg,color-mix(in srgb,var(--c,var(--teal)) 75%,#fff),var(--c,var(--teal)));box-shadow:0 0 0 3px color-mix(in srgb,var(--c,var(--teal)) 18%,transparent)}

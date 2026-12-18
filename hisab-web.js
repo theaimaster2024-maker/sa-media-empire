@@ -119,8 +119,8 @@ function hOverview(){
   const ks=['personal','business',HO.k],v=ks.map(hProfileTotal),sum=v.reduce((s,x)=>s+x,0),ic=['ti-user','ti-building','ti-brand-youtube'],nm=['Personal','SA Media',HO.l];
   const pos=v.filter(x=>x>0).reduce((s,x)=>s+x,0);
   return `<div class="glass hz-sum" id="h-sum" role="tablist">${ks.map((k,i)=>`<button class="hz-cell ${H.tab===k?'on':''}" data-k="${k}" role="tab" aria-selected="${H.tab===k}" style="--c:${hCol(k)}"><small><i class="ti ${ic[i]}"></i>${esc(nm[i])}</small><b>${hk(v[i])}</b></button>`).join('')}<button class="hz-cell tot ${H.tab==='all'?'on':''}" data-k="all" role="tab" aria-selected="${H.tab==='all'}" style="--c:var(--ink-2)" title="See how much is in each bank account right now"><small><i class="ti ti-building-bank"></i>All accounts</small><b>${hk(sum)}</b></button>
-   <div class="hz-share" aria-hidden="true">${v.map((x,i)=>x>0?`<i style="width:${(x/pos*100).toFixed(2)}%;background:${hCol(ks[i])}"></i>`:'').join('')}</div>
-   <div class="hz-legend">${ks.map((k,i)=>`<span><i style="background:${hCol(k)}"></i>${esc(nm[i])} <b>${v[i]>0?hPct(v[i],pos):'ধারে আছে'}</b></span>`).join('')}<span class="hint">of all the money in your accounts</span></div></div>`;
+   <div class="hz-share" aria-hidden="true">${v.map((x,i)=>x>0?`<i style="width:${(x/pos*100).toFixed(2)}%;--c:${hCol(ks[i])}"></i>`:'').join('')}</div>
+   <div class="hz-legend">${ks.map((k,i)=>`<span style="--c:${hCol(k)}"><i></i>${esc(nm[i])} <b>${v[i]>0?hPct(v[i],pos):'ধারে আছে'}</b></span>`).join('')}<span class="hint">of all the money in your accounts</span></div></div>`;
 }
 /* The SA Media book (same number as the Dashboard) against what the accounts say. USDT is held apart: its cost was booked when it was bought. */
 function hBookLine(){
@@ -131,7 +131,7 @@ function hBookLine(){
 }
 function hChips(profile,empty){
   const all=H.acc.filter(a=>a.profile===profile&&!a.archived),own=all.filter(a=>!(a.mixed&&Math.abs(n(a.balance))<0.5)),sh=hShareRows(profile);
-  return own.map(accChip).join('')+sh.map(({share,acc})=>`<div class="h-acc"><small>${esc(acc.name)} <span class="pill grey"><i class="hz-dot" style="background:${hCol(profile)}"></i>${esc(H_NAME[profile]||profile)} share</span></small><b>${hk(share.amount)}</b>${acc.bank_balance!=null?`<small class="hint">Bank balance ${hk(acc.bank_balance)}</small>`:''}</div>`).join('')||(all.length?'':`<span class="hint">${empty}</span>`);
+  return own.map(accChip).join('')+sh.map(({share,acc})=>`<div class="h-acc"><small>${esc(acc.name)} <span class="pill grey"><i class="hz-dot" style="--c:${hCol(profile)}"></i>${esc(H_NAME[profile]||profile)} share</span></small><b>${hk(share.amount)}</b>${acc.bank_balance!=null?`<small class="hint">Bank balance ${hk(acc.bank_balance)}</small>`:''}</div>`).join('')||(all.length?'':`<span class="hint">${empty}</span>`);
 }
 /* SA Media cost per channel: this period and since the start. No channel = whole business. */
 function hChannelCard(r){
@@ -199,8 +199,8 @@ function hisabAll(){
    <div class="list">${rows.map(r=>{const pos=r.parts.filter(([,v])=>v>0).reduce((s,[,v])=>s+v,0),off=r.a.bank_balance!=null&&Math.abs(n(r.a.bank_balance)-r.real)>=1;
      return `<div class="li hz-accrow"><div class="li-ic"><i class="ti ${/bkash|nagad|rocket/i.test(r.a.name+' '+(r.a.provider||''))?'ti-device-mobile':/binance|usdt/i.test(r.a.name+' '+(r.a.provider||''))?'ti-currency-bitcoin':'ti-building-bank'}"></i></div>
       <div style="min-width:0"><div class="li-t">${esc(r.a.name)}${off?` <span class="pill sun" title="The phone last saw this balance from the bank">Bank says ${hk(r.a.bank_balance)}</span>`:''}</div>
-       <div class="hz-parts">${r.parts.map(([p,v])=>`<span class="hz-part ${v<0?'neg':''}"><i style="background:${hCol(p)}"></i>${esc(nm(p))} <b>${hk(v)}</b> <em>${v<0?'ধার নেওয়া':hPct(v,pos)}</em></span>`).join('')}</div>
-       <div class="hz-share" style="margin:8px 0 0">${r.parts.filter(([,v])=>v>0).map(([p,v])=>`<i style="width:${(v/pos*100).toFixed(2)}%;background:${hCol(p)}" title="${esc(nm(p))} ${hPct(v,pos)}"></i>`).join('')}</div></div>
+       <div class="hz-parts">${r.parts.map(([p,v])=>`<span class="hz-part ${v<0?'neg':''}" style="--c:${hCol(p)}"><i></i>${esc(nm(p))} <b>${hk(v)}</b> <em>${v<0?'ধার নেওয়া':hPct(v,pos)}</em></span>`).join('')}</div>
+       <div class="hz-share" style="margin:8px 0 0">${r.parts.filter(([,v])=>v>0).map(([p,v])=>`<i style="width:${(v/pos*100).toFixed(2)}%;--c:${hCol(p)}" title="${esc(nm(p))} ${hPct(v,pos)}"></i>`).join('')}</div></div>
       <b class="hz-real">${hk(r.real)}</b><button class="btn btn-ghost btn-sm" onclick="hisabSplit('${r.a.client_id}')">Edit split</button></div>`}).join('')||'<div class="empty">No accounts yet. Add balances in the phone app.</div>'}
     <div class="li hz-accrow"><div class="li-ic"><i class="ti ti-sum"></i></div><div class="li-t">Total</div><b class="hz-real">${hk(total)}</b><span></span></div></div></section>`;
 }
