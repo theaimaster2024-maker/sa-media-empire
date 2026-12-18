@@ -1,4 +1,4 @@
-// Competitor Radar: language of each tracked long video, for the Language filter.
+// Competitor Radar: language of each tracked video (long videos and Shorts), for the Language filter.
 // Reads snippet.defaultAudioLanguage / defaultLanguage from the YouTube Data API (1 quota unit per 50 videos);
 // when YouTube has neither, the title's script and common words decide. 'und' = could not tell.
 // Called by pg_cron through public.ca_lang_call() after the nightly sync. POST {admin_token, limit}.
@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
     const limit = Math.min(Math.max(Number(body.limit) || 1000, 50), 3000);
     const todo: { id: string; title: string | null }[] = [];
     for (let from = 0; from < limit; from += 1000) { // PostgREST returns at most 1000 rows per request
-      const { data, error } = await db.from('ca_videos').select('id,title').is('lang', null).eq('is_short', false).order('published_at', { ascending: false }).range(from, Math.min(from + 999, limit - 1));
+      const { data, error } = await db.from('ca_videos').select('id,title').is('lang', null).order('published_at', { ascending: false }).range(from, Math.min(from + 999, limit - 1));
       if (error) throw error;
       todo.push(...(data || []));
       if ((data || []).length < 1000) break;
@@ -75,7 +75,7 @@ Deno.serve(async (req) => {
     }
     for (const part of chunk(rows, 1000)) { const { error } = await db.rpc('ca_set_langs', { rows: part }); if (error) throw error; }
     if (rows.length) { const { error } = await db.rpc('ca_refresh_langs'); if (error) throw error; }
-    const { count } = await db.from('ca_videos').select('id', { count: 'exact', head: true }).is('lang', null).eq('is_short', false);
+    const { count } = await db.from('ca_videos').select('id', { count: 'exact', head: true }).is('lang', null);
     return reply({ checked: rows.length, from_youtube: fromApi, from_title: rows.length - fromApi, langs: counts, remaining: count ?? null });
   } catch (e) {
     console.error(e);

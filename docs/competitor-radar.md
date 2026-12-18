@@ -15,7 +15,7 @@ Page: `#/competitors` (owner and managers). Files: `competitors.js`, `competitor
 - 06:10 every day: language check for new videos (edge function `competitor-lang`, cron `competitor-lang-nightly`).
 
 ## Numbers
-- Long videos only: Shorts are not tracked or shown.
+- Long tabs: long videos only. Shorts tabs: Shorts only (see "Shorts tabs" below).
 - Outlier = video views ÷ the channel's median views (last 30 long videos).
 - 7-day gain = today's views − the earliest snapshot within the last 7 days.
 
@@ -34,3 +34,14 @@ Page: `#/competitors` (owner and managers). Files: `competitors.js`, `competitor
 - How it is enforced: the edge function `competitor-sync` is unchanged. Two triggers (`ca_channels_review_gate`, `ca_discovery_review_gate`, function `ca_discovery_gate`) stop its automatic insert and turn its `added` into `review`. `ca_discovery_decide` sets `ca.approve` for its own transaction to pass them.
 - Channels added by hand (Add channels, Track this channel on a watch page) are not affected.
 - SQL: `supabase/sql/competitor-waiting-list.sql`.
+
+## Shorts tabs (added 18 Dec 2026)
+- A tab (`ca_niches` row) now has a **format**: `long` (default; the workout tabs, long videos only, as before) or `short` (Shorts only). `ca_niches.brief` tells the AI what the tab is about.
+- First Shorts tab: **3D Animated Shorts** (`3d-animated-shorts`, rule `explainer_3d`) for PeppyWild's new 3D-animation Shorts (Blender): "what happens if", "what if you built", weird animal, body and history facts, like Zack D. Films, Jufox3D, HisClips and ZipStories.
+- Sync: a Shorts tab reads each channel's Shorts playlist (`UUSH…`, first run up to 300 Shorts) and saves them with `is_short = true`; long tabs still read `UULF…`. Outlier = views ÷ the median of the channel's last 50 Shorts (`median_short`).
+- Every list, number and channel table follows the tab's format (`ca_niche_short()` in `ca_radar`, `ca_feed`, `ca_dashboard`, `ca_channel`, `ca_video`, `ca_niche_list`). In a Shorts tab the length filter is in seconds and the watch page shows a vertical player. Video Feed hides "All YouTube" in Shorts tabs (it only finds long videos).
+- AI discovery for a Shorts tab searches Shorts only (`videoDuration=short`, last 90 days, best Short ≥ 50K views) and Gemini checks the channel's latest Shorts thumbnails: it must be 3D/CGI, an explainer, no real footage, not workout. Found channels still wait on the **Waiting list** for a person's Track.
+- Comment summaries now cover Shorts tabs too (Shorts with 30+ comments), alternating with long videos. The Monday topic report now runs for **every** tab (before, only Female 3D Workout got one); each report uses its tab's format and brief.
+- New tab dialog in Video Feed asks for the format. Team action `add_niche` takes `format` and `brief`.
+- Team-only edge actions for choosing competitors by hand: `stats` (size and latest 15 Shorts of up to 100 channel ids) and `classify` (Gemini thumbnail check, `short: true` for Shorts).
+- SQL: `supabase/sql/competitor-shorts-radar.sql`. Edge functions: `supabase/functions/competitor-sync` (now in the repo) and `competitor-lang` (languages for Shorts too).

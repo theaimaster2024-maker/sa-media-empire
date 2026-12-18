@@ -20,6 +20,10 @@ const CR_OPTS = {
   sort: [['', 'Sort: default'], ['outlier', 'Sort: outlier score'], ['views', 'Sort: most viewed'], ['vph', 'Sort: views per hour'], ['gain7', 'Sort: 7-day gain'], ['latest', 'Sort: newest']]
 };
 const CR_CH_FILTERS = ['size', 'lang', 'country', 'src']; // the ones that also narrow the Channels tab
+/* Shorts tabs (ca_niches.format = 'short') track Shorts only, so lengths are in seconds. */
+const CR_LEN_SHORT = [['', 'Any length'], ['0-15', 'Under 15 s'], ['15-30', '15–30 s'], ['30-60', '30–60 s'], ['60-', '1–3 min']];
+const crShort = () => CR.data?.niche?.format === 'short';
+const crOpts = (k) => k === 'len' && crShort() ? CR_LEN_SHORT : (CR_OPTS[k] || crFacet(k));
 const crRange = (s) => { const [a, b] = String(s || '').split('-'); return [a || null, b || null]; };
 const crName = (type, code) => { if (!code || code === '??' || code === 'und') return type === 'region' ? 'Country not set' : 'Language not known'; try { return new Intl.DisplayNames(['en'], { type }).of(type === 'region' ? code.toUpperCase() : code) || code; } catch { return code; } };
 /* Language and country choices come from this tab's own channels, most common first. */
@@ -54,6 +58,7 @@ async function crLoad(force) {
   const { data, error } = await sb.rpc('ca_dashboard', { p_niche: CR.niche });
   if (error) throw new Error(/Team only/.test(error.message) ? 'Only the owner and managers can open Competitor Radar.' : error.message);
   CR.data = data; CR.at = Date.now(); CR.list.key = '';
+  if (CR.f.len && !crOpts('len').some(([v]) => v === CR.f.len)) { CR.f.len = ''; crSave(); } // a length range from the other format
   const rv = await sb.rpc('ca_discovery_list', { p_niche: CR.niche }); CR.review = rv.error ? [] : (rv.data || []);
 }
 async function crAction(body) { const { data, error } = await sb.rpc('ca_team_action', { body }); if (error) throw error; return data; }
@@ -79,9 +84,9 @@ async function renderCompetitors() {
     <div class="cr-bar">
       <div class="seg" id="cr-period">${CR_PERIODS.map(([k, l]) => `<button data-v="${k}" class="${CR.period === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <select class="inp cr-sel" id="cr-chan" aria-label="Channel"><option value="">All channels (${(d.channels || []).length})</option>${(d.channels || []).map((c) => `<option value="${esc(c.id)}" ${CR.chan === c.id ? 'selected' : ''}>${esc(c.title || c.id)}</option>`).join('')}</select>
-      <input class="inp cr-q" id="cr-q" type="search" placeholder="Search titles — belly, wall pilates, chair…" value="${esc(CR.q)}" aria-label="Search titles">
+      <input class="inp cr-q" id="cr-q" type="search" placeholder="${crShort() ? 'Search titles — what if, swallow, dragon…' : 'Search titles — belly, wall pilates, chair…'}" value="${esc(CR.q)}" aria-label="Search titles">
     </div>
-    <div class="cr-filters" id="cr-filters">${['len', 'size', 'lang', 'country', 'out', 'views', 'src', 'sort'].map((k) => `<select class="inp cr-sel cr-f${CR.f[k] ? ' on' : ''}" data-f="${k}" aria-label="${k}">${(CR_OPTS[k] || crFacet(k)).map(([v, l]) => `<option value="${esc(v)}" ${CR.f[k] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`).join('')}<button class="btn btn-ghost btn-sm" id="cr-reset" hidden><i class="ti ti-filter-off"></i>Clear filters</button></div>
+    <div class="cr-filters" id="cr-filters">${['len', 'size', 'lang', 'country', 'out', 'views', 'src', 'sort'].map((k) => `<select class="inp cr-sel cr-f${CR.f[k] ? ' on' : ''}" data-f="${k}" aria-label="${k}">${crOpts(k).map(([v, l]) => `<option value="${esc(v)}" ${CR.f[k] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`).join('')}<button class="btn btn-ghost btn-sm" id="cr-reset" hidden><i class="ti ti-filter-off"></i>Clear filters</button></div>
     <p class="hint cr-note" id="cr-note"></p>
     <div id="cr-body"></div>`;
   crBind();
@@ -90,7 +95,7 @@ async function renderCompetitors() {
 
 function crFilt(list) {
   const q = CR.q.trim().toLowerCase();
-  return list.filter((x) => !x.is_short && (!CR.chan || x.channel_id === CR.chan) && (!q || (x.title || '').toLowerCase().includes(q)));
+  return list.filter((x) => !!x.is_short === crShort() && (!CR.chan || x.channel_id === CR.chan) && (!q || (x.title || '').toLowerCase().includes(q)));
 }
 function crInsight(id, extra = '') {
   const r = CR.data.comments?.[id];
@@ -105,7 +110,7 @@ function crRows(list, kind, total = list.length, shown = CR.shown) {
   const max = Math.max(...list.map(val), 0.0001);
   const cards = list.slice(0, shown).map((x, i) => {
     const c = chs[x.channel_id] || {};
-    const v = { ...x, channel: x.channel ?? c.title, channel_thumb: x.channel_thumb ?? c.thumb, median: x.median ?? c.median_long, has_insight: x.has_insight ?? !!D2.comments?.[x.id] };
+    const v = { ...x, channel: x.channel ?? c.title, channel_thumb: x.channel_thumb ?? c.thumb, median: x.median ?? c.median ?? (crShort() ? c.median_short : c.median_long), has_insight: x.has_insight ?? !!D2.comments?.[x.id] };
     const w = Math.max(3, val(x) / max * 100).toFixed(1);
     const bar = kind === 'rising' ? `<span class="cr-ob sun"><span><i style="width:${w}%"></i></span><b>+${crN(x.gain_7d)}</b></span>` : `<span class="cr-ob"><span><i style="width:${w}%"></i></span><b>${crX(x.outlier)}</b></span>`;
     return fdCard(v, { rank: i + 1, extra: kind === 'rising' ? bar : '' });
@@ -118,7 +123,7 @@ function crChannels() {
   if (!ch.length) return '<div class="glass card empty">No channels match these filters.</div>';
   return `<div class="glass cr-sheet cr-scroll"><table class="cr-tbl"><thead><tr><th>Channel</th><th>Country</th><th>Language</th><th>Subs</th><th>Uploads 7d</th><th>Uploads 30d</th><th>New views 7d</th><th>Typical views</th><th>Best 30d</th><th>Updated</th><th></th></tr></thead><tbody>${ch.map((c) => `<tr>
     <td><a href="https://www.youtube.com/channel/${esc(c.id)}" target="_blank" rel="noopener"><b>${esc(c.title || c.id)}</b></a>${c.discovered ? ' <span class="fd-new" title="Found automatically by AI discovery">Found by AI</span>' : ''}${c.sync_error ? `<div class="cr-err">${esc(c.sync_error)}</div>` : ''}</td>
-    <td>${c.country ? esc(crName('region', c.country)) : '—'}</td><td>${c.lang ? esc(crName('language', c.lang)) : '—'}</td><td>${crN(c.subs)}</td><td>${c.uploads_7d ?? 0}</td><td>${c.uploads_30d ?? 0}</td><td>${d.snapshot_days >= 2 ? crN(c.views_7d) : '—'}</td><td>${crN(c.median_long)}</td>
+    <td>${c.country ? esc(crName('region', c.country)) : '—'}</td><td>${c.lang ? esc(crName('language', c.lang)) : '—'}</td><td>${crN(c.subs)}</td><td>${c.uploads_7d ?? 0}</td><td>${c.uploads_30d ?? 0}</td><td>${d.snapshot_days >= 2 ? crN(c.views_7d) : '—'}</td><td>${crN(c.median ?? (crShort() ? c.median_short : c.median_long))}</td>
     <td class="${Number(c.best_30d) >= 5 ? 'cr-hot' : ''}">${crX(c.best_30d)}</td><td>${c.last_synced_at ? crAgo(c.last_synced_at) : 'waiting'}</td>
     <td><button class="btn btn-ghost btn-sm" data-rm="${esc(c.id)}">Remove</button></td></tr>`).join('')}</tbody></table></div>`;
 }
@@ -164,7 +169,7 @@ function crBody() {
   note.classList.remove('cr-warn'); note.textContent = '';
   if (video) return crList();
   let html;
-  if (tab === 'channels') { html = crChannels(); note.textContent = 'Typical views = the median of each channel\'s last 30 long videos. Outlier scores are measured against it. Shorts are not tracked.'; }
+  if (tab === 'channels') { html = crChannels(); note.textContent = crShort() ? 'Typical views = the median of each channel\'s last 50 Shorts. Outlier scores are measured against it. This is a Shorts tab: long videos are not tracked here.' : 'Typical views = the median of each channel\'s last 30 long videos. Outlier scores are measured against it. Shorts are not tracked.'; }
   else if (tab === 'review') { html = crReview(); note.textContent = 'Channels that AI discovery found for this tab. A channel is only tracked after you press Track; "Not a competitor" removes it from the list for good.'; }
   else if (tab === 'comments') html = crComments();
   else html = crTopics();
@@ -188,11 +193,11 @@ function crDraw() {
   $('#cr-body').innerHTML = crRows(L.rows, tab === 'rising' ? 'rising' : tab, L.total, L.rows.length);
   const found = `${L.total.toLocaleString('en-US')} ${L.total === 1 ? 'video' : 'videos'} from ${L.channels} ${L.channels === 1 ? 'channel' : 'channels'}${crActive() || CR.q.trim() || CR.chan ? ' match your filters' : ''}. `;
   note.classList.remove('cr-warn');
-  if (tab === 'hits') note.textContent = found + `Long videos uploaded in the last ${CR.period === 365 ? 'year' : CR.period + ' days'}, ranked by outlier score: a video's views ÷ its channel's typical (median) views. Click a video to watch it with full analytics.`;
+  if (tab === 'hits') note.textContent = found + `${crShort() ? 'Shorts' : 'Long videos'} uploaded in the last ${CR.period === 365 ? 'year' : CR.period + ' days'}, ranked by outlier score: a video's views ÷ its channel's typical (median) views. Click a video to watch it with full analytics.`;
   else if (tab === 'rising') {
     if ((d.snapshot_days || 0) < 2) { note.classList.add('cr-warn'); note.textContent = 'This needs day-by-day view history, which started on 7 Dec. It fills in from the next day; the full 7-day picture arrives a week later.'; }
     else note.textContent = found + `Videos older than 2 months that gained the most views in the last ${Math.min(7, d.snapshot_days - 1)} days — a sign of evergreen topics.`;
-  } else note.textContent = found + 'The biggest long-video outliers of all time (1,000+ views).';
+  } else note.textContent = found + `The biggest ${crShort() ? 'Shorts' : 'long-video'} outliers of all time (1,000+ views).`;
 }
 function crBind() {
   document.querySelectorAll('.cr-rail button').forEach((b) => b.onclick = () => { CR.tab = b.dataset.tab; CR.shown = 40; crSave(); document.querySelectorAll('.cr-rail button').forEach((y) => y.classList.toggle('on', y === b)); crBody(); });

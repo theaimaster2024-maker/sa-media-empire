@@ -1,6 +1,7 @@
 'use strict';
 /* Video Feed (owner + managers): a YouTube-like feed for topic research. One tab per niche (ca_niches);
-   a tab only ever shows long videos from that niche's tracked channels, so scrolling never drifts off-topic.
+   a tab only ever shows its own format from that niche's tracked channels (long videos, or Shorts for a Shorts tab
+   — ca_niches.format), so scrolling never drifts off-topic.
    Data: rpc ca_niche_list, ca_feed (paged), ca_video (watch page). Videos play in an embedded player.
    fdCard() is shared with Competitor Radar. See docs/video-feed.md. */
 const FD = { empty: 0, niches: null, niche: null, sort: 'for_you', q: '', chan: '', items: [], done: false, loading: false, seq: 0, obs: null, cursor: null, ids: new Set(), live: new Map() };
@@ -70,12 +71,13 @@ async function renderFeed() {
   try { await fdNiches(); } catch (e) { v.innerHTML = errorBox(e.message); return; }
   if (arg && FD.niches.some((n) => n.id === arg) && arg !== FD.niche) { FD.niche = arg; FD.items = []; FD.done = false; }
   fdSave();
-  const n = FD.niches.find((x) => x.id === FD.niche);
-  v.innerHTML = head('Video Feed', 'Topic research, YouTube style — each tab only shows long videos from its niche.',
+  const n = FD.niches.find((x) => x.id === FD.niche), short = n?.format === 'short';
+  if (short && FD.sort === 'live') FD.sort = 'for_you'; // "All YouTube" finds long videos only
+  v.innerHTML = head('Video Feed', 'Topic research, YouTube style — each tab only shows its own niche: long videos, or Shorts in a Shorts tab.',
     `<button class="btn btn-ghost" id="fd-addch"><i class="ti ti-plus"></i>Add channels</button><button class="btn btn-primary" id="fd-addtab"><i class="ti ti-layout-grid-add"></i>New tab</button>`) +
     `<div class="glass fd-tabs" role="tablist">${FD.niches.map((x) => `<a role="tab" href="#/feed/${esc(x.id)}" class="${x.id === FD.niche ? 'on' : ''}">${esc(x.name)}<small>${fdN(x.videos)}</small></a>`).join('')}</div>
     <div class="fd-bar">
-      <div class="fd-chips">${FD_SORTS.map(([k, l]) => `<button data-s="${k}" class="${FD.sort === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="fd-chips">${FD_SORTS.filter(([k]) => !(short && k === 'live')).map(([k, l]) => `<button data-s="${k}" class="${FD.sort === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <select class="inp fd-sel" id="fd-chan" aria-label="Channel" ${FD.sort === 'live' ? 'hidden' : ''}><option value="">All channels${n ? ` (${n.channels})` : ''}</option></select>
       <label class="fd-search"><i class="ti ti-search"></i><input id="fd-q" type="search" placeholder="Search this tab" value="${esc(FD.q)}" aria-label="Search this tab"></label>
     </div>
@@ -88,7 +90,7 @@ async function renderFeed() {
     const sel = $('#fd-chan'); if (!sel || !data) return;
     sel.insertAdjacentHTML('beforeend', data.map((c) => `<option value="${esc(c.id)}" ${FD.chan === c.id ? 'selected' : ''}>${esc(c.title || c.id)}</option>`).join(''));
   });
-  if (!FD.niche || !n?.channels) { $('#fd-grid').innerHTML = `<div class="glass card empty fd-empty"><i class="ti ti-video-off"></i><b>No channels in this tab yet</b>Add a few competitor channels and their long videos fill this feed after the next refresh.</div>`; $('#fd-more').innerHTML = ''; return; }
+  if (!FD.niche || !n?.channels) { $('#fd-grid').innerHTML = `<div class="glass card empty fd-empty"><i class="ti ti-video-off"></i><b>No channels in this tab yet</b>Add a few competitor channels and their ${short ? 'Shorts' : 'long videos'} fill this feed after the next refresh.</div>`; $('#fd-more').innerHTML = ''; return; }
   if (FD.items.length) { $('#fd-grid').innerHTML = FD.items.map((x) => fdCard(x)).join(''); if (FD.done) $('#fd-more').innerHTML = '<p class="hint">You\'ve reached the end of this tab.</p>'; }
   fdObserve();
 }
@@ -140,12 +142,13 @@ function fdBindFeed() {
     $('#fd-chan').hidden = FD.sort === 'live'; $('.fd-livenote').hidden = FD.sort !== 'live'; fdReset(); });
   $('#fd-chan').onchange = (e) => { FD.chan = e.target.value; fdReset(); };
   let t; $('#fd-q').oninput = (e) => { clearTimeout(t); t = setTimeout(() => { FD.q = e.target.value.trim(); fdReset(); }, 350); };
-  $('#fd-addtab').onclick = () => dialog(`<form><h2>New feed tab</h2><p class="dlg-sub">A tab is one niche, for example "Male 3D Workout". Then add its competitor channels; the tab only ever shows their long videos.</p>
+  $('#fd-addtab').onclick = () => dialog(`<form><h2>New feed tab</h2><p class="dlg-sub">A tab is one niche, for example "Male 3D Workout". Then add its competitor channels; the tab only ever shows the format you pick here.</p>
     <label class="fld"><span>Tab name</span><input class="inp" name="name" maxlength="60" placeholder="Male 3D Workout" required></label>
+    <label class="fld"><span>Videos to track</span><select class="inp" name="format"><option value="long">Long videos</option><option value="short">Shorts</option></select></label>
     <p class="err" role="alert"></p><footer><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" type="submit">Create tab</button></footer></form>`, (d) => {
     d.querySelector('form').onsubmit = async (e) => {
-      e.preventDefault(); const name = e.target.name.value.trim();
-      const { error } = await sb.rpc('ca_team_action', { body: { action: 'add_niche', name } });
+      e.preventDefault(); const name = e.target.name.value.trim(), format = e.target.format.value;
+      const { error } = await sb.rpc('ca_team_action', { body: { action: 'add_niche', name, format } });
       if (error) { d.querySelector('.err').textContent = error.message; return; }
       d.close(); await fdNiches(true); const made = FD.niches.find((x) => x.name === name) || FD.niches[FD.niches.length - 1];
       toast('Tab created — now add its channels'); FD.items = []; FD.done = false; location.hash = '#/feed/' + made.id;
@@ -153,7 +156,7 @@ function fdBindFeed() {
   });
   $('#fd-addch').onclick = () => {
     const n = FD.niches.find((x) => x.id === FD.niche);
-    dialog(`<form><h2>Add channels to “${esc(n?.name || '')}”</h2><p class="dlg-sub">One per line: a channel link, an @handle or a UC… id. Long videos only; they appear after the refresh (a few minutes).</p>
+    dialog(`<form><h2>Add channels to “${esc(n?.name || '')}”</h2><p class="dlg-sub">One per line: a channel link, an @handle or a UC… id. ${n?.format === 'short' ? 'Shorts only' : 'Long videos only'}; they appear after the refresh (a few minutes).</p>
       <label class="fld"><span>Channels</span><textarea class="inp" name="list" rows="6" placeholder="https://www.youtube.com/@channelname&#10;@anotherchannel" required></textarea></label>
       <p class="err" role="alert"></p><footer><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" type="submit">Add channels</button></footer></form>`, (d) => {
       d.querySelector('form').onsubmit = async (e) => {
@@ -180,7 +183,7 @@ function fdAnalytics(x) {
     tile('Views per month', fdN(st.perMonth), 'average since upload'),
     tile('New views, 7 days', x.gain_7d != null ? '+' + fdN(x.gain_7d) : '—', x.gain_7d != null ? 'from daily snapshots' : 'needs a week of history'),
     tile('Engagement', pct(st.eng), `like rate ${pct(st.like)} · ${st.cpk == null ? '—' : st.cpk.toFixed(1)} comments / 1K views`),
-    tile('Rank in channel', x.channel_rank ? '#' + x.channel_rank : '—', `of ${fdN(x.channel_videos)} long videos by views`),
+    tile('Rank in channel', x.channel_rank ? '#' + x.channel_rank : '—', `of ${fdN(x.channel_videos)} ${x.is_short ? 'Shorts' : 'long videos'} by views`),
     tile('Age · length', days < 1 ? 'Today' : days + (days === 1 ? ' day' : ' days'), `${fdDur(x.duration_s)} long · ${new Date(x.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`)
   ].join('');
   const h = (x.history || []).map(([d, n]) => [d, Number(n)]);
@@ -215,7 +218,7 @@ function fdWatchShell(x, body, extraBtn = '') {
   return `<div class="fd-watch">
     <div class="fd-main">
       <a class="fd-back" href="#/feed/${esc(x.niche_id || FD.niche || '')}" onclick="if(history.length>1){history.back();return false}"><i class="ti ti-arrow-left"></i>Back</a>
-      <div class="fd-player"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(x.id)}?autoplay=1&rel=0&modestbranding=1" title="${esc(x.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>
+      <div class="fd-player${x.is_short || (x.duration_s != null && x.duration_s <= 180 && x.is_short !== false) ? ' short' : ''}"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(x.id)}?autoplay=1&rel=0&modestbranding=1" title="${esc(x.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>
       <h1 class="fd-h1">${esc(x.title)}</h1>
       <div class="fd-owner">${fdChLink(x, fdAvatar(x))}<div><b>${fdChLink(x, esc(x.channel))}</b><span class="hint">${x.subscribers != null ? fdN(x.subscribers) + ' subscribers' : esc(x.subscribers_text || '')}</span></div>
         ${extraBtn}<a class="btn btn-ghost btn-sm" href="https://www.youtube.com/watch?v=${encodeURIComponent(x.id)}" target="_blank" rel="noopener"><i class="ti ti-brand-youtube"></i>Open on YouTube</a></div>
