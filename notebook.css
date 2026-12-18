@@ -1,0 +1,27 @@
+/* Topic Notebook — reuses the Competitor Radar hero, chips and section labels. */
+.nb-brief{margin-top:4px}
+.nb-brief p{margin-top:10px;font-size:15px;line-height:1.55;opacity:.95;max-width:78ch}
+.nb-brief-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:8px 30px;margin-top:16px}
+.nb-brief-g h4{font-size:12px;font-weight:800;opacity:.75;margin-bottom:6px}
+.nb-brief-g ul{padding-left:17px;font-size:13.5px;line-height:1.5}
+.nb-brief-g li{margin-bottom:6px}
+.nb-list{display:grid;gap:16px;margin-bottom:40px}
+.nb-entry{padding:22px 24px;border-radius:var(--r-lg)}
+.nb-entry header{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.nb-entry small{font-size:12px;font-weight:700;color:var(--ink-3)}
+.nb-entry h3{font:500 23px/1.2 var(--serif);letter-spacing:-.4px;margin-top:3px}
+.nb-lead{margin-top:10px;font-size:15px;line-height:1.6;color:var(--ink-2);max-width:82ch}
+.nb-text{margin-top:10px;white-space:pre-wrap;color:var(--ink-2);max-width:82ch}
+.nb-sec{margin-top:20px}
+.nb-sec>h4{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;color:var(--teal);margin-bottom:8px}
+.nb-sec ul{padding-left:18px;color:var(--ink-2);font-size:14px;line-height:1.55;max-width:90ch}
+.nb-sec li{margin-bottom:6px}
+.nb-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:12px}
+.nb-pick{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;padding:16px 18px;border-radius:var(--r-md);background:rgba(255,255,255,.72);border:1px solid var(--glass-line)}
+.nb-num{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--teal);color:#fff;font:500 17px var(--serif)}
+.nb-pick h4{font-size:15px;font-weight:800;line-height:1.35}
+.nb-pick p{margin-top:7px;font-size:13.5px;line-height:1.5;color:var(--ink-2)}
+.nb-pick .pill{height:19px;font-size:10.5px}
+.nb-result{color:var(--teal-deep)!important}
+.nb-note{border-left:4px solid var(--sun)}
+@media (max-width:520px){.nb-entry{padding:16px}.nb-entry h3{font-size:20px}}
