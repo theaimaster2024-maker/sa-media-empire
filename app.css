@@ -1429,3 +1429,9 @@ body.pg-hisab .hz-main .list>.li>div[style*="height:6px"]>div{background:linear-
 .ss-mini .ss-tile b{font-size:22px}
 .ss-mini .ss-tile.on{background:rgba(255,255,255,.55);border-color:rgba(255,255,255,.8);color:inherit}
 .ss-mini .ss-tile.on small,.ss-mini .ss-tile.on span{color:var(--ink-3,#7b8c8a)}
+
+/* a meeting can be marked as done too: make room for its tick */
+.sy-chip.meeting>button.sy-mark+.sy-chip-b .sy-top{padding-right:22px}
+.sy-chip.meeting>.sy-mark+.sy-chip-b .sy-avs{display:none}
+.sy-today .sy-chip.meeting>.sy-mark+.sy-chip-b{padding-left:4px}
+.sy-today .sy-chip.meeting>.sy-mark+.sy-chip-b .sy-top{padding-right:0}

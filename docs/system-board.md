@@ -73,3 +73,8 @@ A repeating item has `weekdays` (array, 0 = Sunday), `starts_from` and optional 
 - A card for a channel shows the channel's small round logo beside its name (`upload_channels.photo_url`; a channel with
   no photo shows its first letter on its colour). The same tag is used in the Today list, the details, the day's brief
   and the running-work list. In the tight week strip only the logo is shown.
+
+## Meetings can be marked as done (18 Dec 2026)
+
+A meeting now has the same tick as a task: on the owner's grid, in the Today list, and as "Mark as done" in its details.
+Each person ticks it for themselves. Meetings still do not count in the progress numbers and never show as "Not done".

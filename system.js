@@ -91,11 +91,11 @@ function sysIcon(it){
   return (SYS_ICONS.find(([re])=>re.test(it.title||''))||[,'ti-checkbox'])[1];
 }
 function sysChip(it,uid,iso,{tick=false}={}){
-  const meeting=it.kind==='meeting',done=!meeting&&sysIsDone(it,uid,iso);
+  const meeting=it.kind==='meeting',done=sysIsDone(it,uid,iso);
   const others=meeting?it.people.filter(x=>x!==uid).map(sysPerson).filter(Boolean):[],chn=sysChName(it.channel_id);
   const late=!meeting&&!done&&iso<todayISO(),mv=sysMovedTo(it,iso),first=p=>esc((p.name||'').split(' ')[0]);
   const self=it.created_by&&sysPerson(it.created_by)?.role==='manager'&&isOwner()?`added by ${sysName(it.created_by)}`:'';
-  const mark=meeting?''
+  const mark=meeting&&!tick?(done?'<span class="sy-mark" title="Done"><i class="ti ti-circle-check-filled"></i></span>':'')
     :tick?`<button class="sy-mark sy-tick" aria-pressed="${done}" aria-label="${done?'Mark as not done':'Mark as done'}: ${esc(it.title)}" onclick="sysToggle('${it.id}','${iso}',${done},this)"><i class="ti ${done?'ti-circle-check-filled':'ti-circle'}"></i></button>`
     :`<span class="sy-mark" title="${done?'Done':'Not done yet'}"><i class="ti ${done?'ti-circle-check-filled':'ti-circle'}"></i></span>`;
   const meta=`${it.start_time?`<b>${sysTime(it.start_time)}</b>`:''}${sysChTag(it.channel_id)}`||`<span>${SYS_KIND[it.kind]?.t||'Task'}</span>`;
@@ -135,8 +135,8 @@ function sysOpen(id,iso,uid){
   const it=SYS.items.find(x=>x.id===id);if(!it)return;
   const meeting=it.kind==='meeting',today=todayISO(),mv=iso?sysMovedTo(it,iso):null;
   const who=it.people.map(sysPerson).filter(Boolean),chn=sysChName(it.channel_id),by=it.created_by&&it.created_by!==it.people[0]?sysPerson(it.created_by):null;
-  const done=!meeting&&uid&&iso?sysIsDone(it,uid,iso):false,late=!meeting&&uid&&iso&&!done&&iso<today;
-  const canTick=!meeting&&iso&&uid===user.id&&it.people.includes(user.id)&&iso<=today;
+  const done=uid&&iso?sysIsDone(it,uid,iso):false,late=!meeting&&uid&&iso&&!done&&iso<today;
+  const canTick=iso&&uid===user.id&&it.people.includes(user.id)&&iso<=today;
   const dur=it.duration_min?(it.duration_min%60?`${it.duration_min} min`:`${it.duration_min/60} h`):'';
   const day=iso||it.on_date,row=(icon,label,val)=>val?`<div class="sd-row"><i class="ti ${icon}"></i><small>${label}</small><div>${val}</div></div>`:'';
   dialog(`<div class="dlg-body sy-dlg ${it.kind}${late?' late':''}">
@@ -147,7 +147,7 @@ function sysOpen(id,iso,uid){
       ${row('ti-repeat','Repeats',it.on_date?'':`<b>${esc(sysEvery(it))}</b>${it.ends_on?`<span class="hint"> until ${sysFmt(it.ends_on,{day:'numeric',month:'long'})}</span>`:''}`)}
       ${row('ti-users','Who',who.map(p=>`<span class="sd-who">${sysAv(p,'sy-av')}${esc((p.name||'').split(' ')[0])}</span>`).join(''))}
       ${row('ti-user-check','Added by',by?esc(by.name||''):'')}
-      ${row('ti-circle-check','Status',meeting||!uid||!iso?'':`<span class="pill${done?'':late?' rose':' grey'}">${done?'Done':late?'Not done':'Not done yet'}</span>`)}
+      ${row('ti-circle-check','Status',!uid||!iso||(meeting&&!done)?'':`<span class="pill${done?'':late?' rose':' grey'}">${done?'Done':late?'Not done':'Not done yet'}</span>`)}
     </div>
     ${it.note?`<p class="sy-note">${esc(it.note)}</p>`:''}
     ${sysMoveBlock(it,iso)}
