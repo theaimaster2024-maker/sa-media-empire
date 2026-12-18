@@ -83,3 +83,10 @@
 .cr-nichebtn{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;border:1px solid rgba(15,60,55,.14);background:rgba(255,255,255,.6);font:inherit;font-weight:600;color:inherit;cursor:pointer}
 .cr-nichebtn small{font-weight:600;opacity:.6}
 .cr-nichebtn.on{background:var(--teal);border-color:var(--teal);color:#fff}
+
+/* filters: narrow the video lists and the channel table */
+.cr-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 2px}
+.cr-filters[hidden],.cr-filters [hidden],.cr-bar [hidden]{display:none}
+.cr-filters .cr-f{height:36px;max-width:210px;padding:0 12px;font-size:13px;font-weight:650;color:var(--ink-2)}
+.cr-filters .cr-f.on{border-color:var(--teal);background:#E3F3F0;color:var(--teal-deep)}
+.cr-tbl .fd-new{margin-left:6px}
