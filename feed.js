@@ -456,7 +456,7 @@ function fdReelDraw(dir = 0) {
       <div class="reel-info">
         <div class="reel-nav"><button data-reel="up" aria-label="Previous Short" ${REEL.i ? '' : 'disabled'}><i class="ti ti-chevron-up"></i></button><button data-reel="down" aria-label="Next Short"><i class="ti ti-chevron-down"></i></button></div>
         <h2>${esc(x.title)}</h2>
-        <p class="reel-ch">${fdAvatar(x)}<b>${esc(x.channel || '')}</b></p>
+        <p class="reel-ch">${fdAvatar(x)}<b>${esc(x.channel || '')}</b>${x.style ? `<span class="reel-style">${esc({ '3d': '3D', '2d': '2D', real: 'Real footage', mixed: 'Mixed' }[x.style] || '')}</span>` : ''}</p>
         <div class="reel-ks">${kpi('Views', fdN(x.views))}${x.outlier != null ? kpi('Outlier', fdX(x.outlier), fdOutTier(x.outlier)) : ''}${kpi('Views / hour', fdVph(st.vph), fdVphTier(st.vph))}${x.gain_7d != null ? kpi('New 7 days', '+' + fdN(x.gain_7d)) : ''}${x.likes != null ? kpi('Likes', fdN(x.likes)) : ''}${kpi('Uploaded', fdAgo(x.published_at))}</div>
         <div class="reel-btns"><button class="btn btn-primary btn-sm" data-reel="full"><i class="ti ti-chart-bar"></i>Full analytics</button><a class="btn btn-ghost btn-sm" href="https://www.youtube.com/shorts/${id}" target="_blank" rel="noopener"><i class="ti ti-brand-youtube"></i>YouTube</a></div>
         <p class="hint reel-help">Scroll, swipe or press ↑ ↓ for the next Short · Esc closes</p>

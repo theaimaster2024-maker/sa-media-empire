@@ -4,7 +4,7 @@
    public.ca_team_action() (add / remove channels, refresh, AI report). Comment and topic summaries are
    written by Gemini overnight. See docs/competitor-radar.md. */
 const CR = { data: null, at: 0, niches: null, niche: 'female-3d-workout', tab: 'hits', period: 30, chan: '', q: '', open: new Set(), shown: 40,
-  f: { len: '', size: '', lang: '', country: '', out: '', views: '', src: '', sort: '' }, list: { key: '', rows: null, total: 0, channels: 0, seq: 0 } };
+  f: { len: '', size: '', lang: '', country: '', out: '', views: '', src: '', style: '', sort: '' }, list: { key: '', rows: null, total: 0, channels: 0, seq: 0 } };
 try { const s = JSON.parse(localStorage.getItem('cr_filters') || '{}'); Object.assign(CR, { ...s, f: { ...CR.f, ...(s.f || {}) } }); CR.open = new Set(); CR.shown = 40; } catch {}
 const crSave = () => { try { localStorage.setItem('cr_filters', JSON.stringify({ niche: CR.niche, tab: CR.tab, period: CR.period, chan: CR.chan, f: CR.f })); } catch {} };
 /* Filters. Video lists (New hits, Old videos rising, All-time outliers) are filtered in the database by rpc ca_radar,
@@ -17,9 +17,10 @@ const CR_OPTS = {
   out: [['', 'Any outlier score'], ['2', 'Outlier 2x+'], ['3', 'Outlier 3x+'], ['5', 'Outlier 5x+'], ['10', 'Outlier 10x+']],
   views: [['', 'Any views'], ['1000', '1K+ views'], ['10000', '10K+ views'], ['100000', '100K+ views'], ['1000000', '1M+ views']],
   src: [['', 'Any source'], ['manual', 'Added by us'], ['found', 'Found by AI']],
+  style: [['', 'Any style'], ['3d', '3D animation'], ['2d', '2D animation'], ['real', 'Real footage'], ['mixed', 'Mixed style'], ['unknown', 'Style not set']],
   sort: [['', 'Sort: default'], ['outlier', 'Sort: outlier score'], ['views', 'Sort: most viewed'], ['vph', 'Sort: views per hour'], ['gain7', 'Sort: 7-day gain'], ['latest', 'Sort: newest']]
 };
-const CR_CH_FILTERS = ['size', 'lang', 'country', 'src']; // the ones that also narrow the Channels tab
+const CR_CH_FILTERS = ['size', 'lang', 'country', 'src', 'style']; // the ones that also narrow the Channels tab
 /* Shorts tabs (ca_niches.format = 'short') track Shorts only, so lengths are in seconds. */
 const CR_LEN_SHORT = [['', 'Any length'], ['0-15', 'Under 15 s'], ['15-30', '15–30 s'], ['30-60', '30–60 s'], ['60-', '1–3 min']];
 const crShort = () => CR.data?.niche?.format === 'short';
@@ -37,18 +38,21 @@ const crActive = () => Object.entries(CR.f).filter(([k, v]) => v && (CR_VIDEO_TA
 function crChanOk(c) {
   const [smin, smax] = crRange(CR.f.size), subs = Number(c.subs);
   return (!CR.f.size || (c.subs != null && (!smin || subs >= +smin) && (!smax || subs < +smax))) && (!CR.f.lang || (c.lang || 'und') === CR.f.lang)
-    && (!CR.f.country || (c.country || '??') === CR.f.country) && (!CR.f.src || (CR.f.src === 'found') === !!c.discovered);
+    && (!CR.f.country || (c.country || '??') === CR.f.country) && (!CR.f.src || (CR.f.src === 'found') === !!c.discovered) && (!CR.f.style || (c.style || 'unknown') === CR.f.style);
 }
 function crParams() {
   const [dmin, dmax] = crRange(CR.f.len), [smin, smax] = crRange(CR.f.size);
   return { tab: CR.tab, days: CR.tab === 'hits' ? CR.period : null, q: CR.q.trim() || null, channel: CR.chan || null, lang: CR.f.lang || null, country: CR.f.country || null,
-    source: CR.f.src || null, subs_min: smin, subs_max: smax, dur_min: dmin, dur_max: dmax, min_views: CR.f.views || null, min_outlier: CR.f.out || null, sort: CR.f.sort || null };
+    source: CR.f.src || null, style: CR.f.style || null, subs_min: smin, subs_max: smax, dur_min: dmin, dur_max: dmax, min_views: CR.f.views || null, min_outlier: CR.f.out || null, sort: CR.f.sort || null };
 }
 const crN = (v) => { if (v == null || v === '') return '—'; v = Number(v); return Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(v >= 1e4 ? 0 : 1) + 'K' : String(Math.round(v)); };
 const crX = (o) => o == null ? '—' : (Number(o) >= 100 ? Math.round(o).toLocaleString('en-US') : Number(o).toFixed(1)) + 'x';
 const crAgo = (iso) => { if (!iso) return ''; const d = (Date.now() - new Date(iso)) / 864e5; return d < 1 ? 'today' : d < 2 ? 'yesterday' : d < 60 ? Math.floor(d) + ' days ago' : d < 730 ? Math.floor(d / 30) + ' months ago' : Math.floor(d / 365) + ' years ago'; };
 const crDur = (s) => s == null ? '' : s >= 3600 ? Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 const crYt = (id) => 'https://www.youtube.com/watch?v=' + encodeURIComponent(id);
+/* How a channel makes its videos (Shorts tabs): 3D animation is what we make, so it is marked first. */
+const CR_STYLE = { '3d': ['3D', 'teal'], '2d': ['2D', 'sun'], real: ['Real', 'grey'], mixed: ['Mixed', 'grey'] };
+const crStyle = (st) => CR_STYLE[st] ? ` <span class="pill ${CR_STYLE[st][1]}" title="How this channel makes its videos">${CR_STYLE[st][0]}</span>` : '';
 const crCh = (id) => (CR.data?.channels || []).find((c) => c.id === id)?.title || '';
 
 async function crLoad(force) {
@@ -59,6 +63,7 @@ async function crLoad(force) {
   if (error) throw new Error(/Team only/.test(error.message) ? 'Only the owner and managers can open Competitor Radar.' : error.message);
   CR.data = data; CR.at = Date.now(); CR.list.key = '';
   if (CR.f.len && !crOpts('len').some(([v]) => v === CR.f.len)) { CR.f.len = ''; crSave(); } // a length range from the other format
+  if (CR.f.style && !crShort()) { CR.f.style = ''; crSave(); } // style is a Shorts-tab filter
   const rv = await sb.rpc('ca_discovery_list', { p_niche: CR.niche }); CR.review = rv.error ? [] : (rv.data || []);
 }
 async function crAction(body) { const { data, error } = await sb.rpc('ca_team_action', { body }); if (error) throw error; return data; }
@@ -86,7 +91,7 @@ async function renderCompetitors() {
       <select class="inp cr-sel" id="cr-chan" aria-label="Channel"><option value="">All channels (${(d.channels || []).length})</option>${(d.channels || []).map((c) => `<option value="${esc(c.id)}" ${CR.chan === c.id ? 'selected' : ''}>${esc(c.title || c.id)}</option>`).join('')}</select>
       <input class="inp cr-q" id="cr-q" type="search" placeholder="${crShort() ? 'Search titles — what if, swallow, dragon…' : 'Search titles — belly, wall pilates, chair…'}" value="${esc(CR.q)}" aria-label="Search titles">
     </div>
-    <div class="cr-filters" id="cr-filters">${['len', 'size', 'lang', 'country', 'out', 'views', 'src', 'sort'].map((k) => `<select class="inp cr-sel cr-f${CR.f[k] ? ' on' : ''}" data-f="${k}" aria-label="${k}">${crOpts(k).map(([v, l]) => `<option value="${esc(v)}" ${CR.f[k] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`).join('')}<button class="btn btn-ghost btn-sm" id="cr-reset" hidden><i class="ti ti-filter-off"></i>Clear filters</button></div>
+    <div class="cr-filters" id="cr-filters">${['len', 'size', 'lang', 'country', 'out', 'views', 'src', ...(crShort() ? ['style'] : []), 'sort'].map((k) => `<select class="inp cr-sel cr-f${CR.f[k] ? ' on' : ''}" data-f="${k}" aria-label="${k}">${crOpts(k).map(([v, l]) => `<option value="${esc(v)}" ${CR.f[k] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`).join('')}<button class="btn btn-ghost btn-sm" id="cr-reset" hidden><i class="ti ti-filter-off"></i>Clear filters</button></div>
     <p class="hint cr-note" id="cr-note"></p>
     <div id="cr-body"></div>`;
   crBind();
@@ -107,7 +112,7 @@ function crInsight(id, extra = '') {
 function crEnrich(x, chs) {
   const D2 = CR.data; chs ||= Object.fromEntries((D2.channels || []).map((c) => [c.id, c]));
   const c = chs[x.channel_id] || {};
-  return { ...x, channel: x.channel ?? c.title, channel_thumb: x.channel_thumb ?? c.thumb, median: x.median ?? c.median ?? (crShort() ? c.median_short : c.median_long), has_insight: x.has_insight ?? !!D2.comments?.[x.id] };
+  return { ...x, channel: x.channel ?? c.title, channel_thumb: x.channel_thumb ?? c.thumb, median: x.median ?? c.median ?? (crShort() ? c.median_short : c.median_long), has_insight: x.has_insight ?? !!D2.comments?.[x.id], style: x.style ?? c.style };
 }
 function crRows(list, kind, total = list.length, shown = CR.shown) {
   if (!list.length) return `<div class="glass card empty">No videos match these filters.${crActive() ? ' Try removing one, or press Clear filters.' : ''}</div>`;
@@ -127,7 +132,7 @@ function crChannels() {
   const d = CR.data, ch = (d.channels || []).filter((c) => (!CR.chan || c.id === CR.chan) && crChanOk(c));
   if (!ch.length) return '<div class="glass card empty">No channels match these filters.</div>';
   return `<div class="glass cr-sheet cr-scroll"><table class="cr-tbl"><thead><tr><th>Channel</th><th>Country</th><th>Language</th><th>Subs</th><th>Uploads 7d</th><th>Uploads 30d</th><th>New views 7d</th><th>Typical views</th><th>Best 30d</th><th>Updated</th><th></th></tr></thead><tbody>${ch.map((c) => `<tr>
-    <td><a href="https://www.youtube.com/channel/${esc(c.id)}" target="_blank" rel="noopener"><b>${esc(c.title || c.id)}</b></a>${c.discovered ? ' <span class="fd-new" title="Found automatically by AI discovery">Found by AI</span>' : ''}${c.sync_error ? `<div class="cr-err">${esc(c.sync_error)}</div>` : ''}</td>
+    <td><a href="https://www.youtube.com/channel/${esc(c.id)}" target="_blank" rel="noopener"><b>${esc(c.title || c.id)}</b></a>${crStyle(c.style)}${c.discovered ? ' <span class="fd-new" title="Found automatically by AI discovery">Found by AI</span>' : ''}${c.sync_error ? `<div class="cr-err">${esc(c.sync_error)}</div>` : ''}</td>
     <td>${c.country ? esc(crName('region', c.country)) : '—'}</td><td>${c.lang ? esc(crName('language', c.lang)) : '—'}</td><td>${crN(c.subs)}</td><td>${c.uploads_7d ?? 0}</td><td>${c.uploads_30d ?? 0}</td><td>${d.snapshot_days >= 2 ? crN(c.views_7d) : '—'}</td><td>${crN(c.median ?? (crShort() ? c.median_short : c.median_long))}</td>
     <td class="${Number(c.best_30d) >= 5 ? 'cr-hot' : ''}">${crX(c.best_30d)}</td><td>${c.last_synced_at ? crAgo(c.last_synced_at) : 'waiting'}</td>
     <td><button class="btn btn-ghost btn-sm" data-rm="${esc(c.id)}">Remove</button></td></tr>`).join('')}</tbody></table></div>`;

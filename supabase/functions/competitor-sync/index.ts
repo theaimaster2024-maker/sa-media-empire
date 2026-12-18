@@ -374,9 +374,11 @@ async function classifyChannel(id: string, short = false) {
   const items = (j.items || []).map((i: any) => ({ t: i.snippet.title, img: i.snippet.thumbnails?.medium?.url || i.snippet.thumbnails?.default?.url })).filter((i: any) => i.img);
   if (!items.length) return { animated_3d: false, note: 'no uploads' };
   return await geminiImages(`These are the ${items.length} latest video thumbnails of one YouTube channel. Titles: ${items.map((i: any) => i.t).join(' | ')}.
-Answer ONLY JSON: {"animated_3d": true if the videos mainly show 3D-animated/CGI scenes or characters (not a real person or real footage, not 2D cartoon, not still AI images), "female": true if the main character is a woman, "workout": true if it is exercise/workout content, "explainer": true if the videos explain facts, "what happens if / what if" scenarios, how things work, animal, body, history or myth stories, "animal": true if the videos are mainly about animals (also dinosaurs, sea creatures, insects or animal-like myth creatures), "real_person": true if a real human or real footage appears instead, "confidence": 0-1, "note": "5 words"}`, items.slice(0, 4).map((i: any) => i.img));
+Answer ONLY JSON: {"animated_3d": true if the videos mainly show 3D-animated/CGI scenes or characters (not a real person or real footage, not 2D cartoon, not still AI images), "female": true if the main character is a woman, "workout": true if it is exercise/workout content, "explainer": true if the videos explain facts, "what happens if / what if" scenarios, how things work, animal, body, history or myth stories, "animal": true if the videos are mainly about animals (also dinosaurs, sea creatures, insects or animal-like myth creatures), "real_person": true if a real human or real footage appears instead, "style": "3d" | "2d" | "real" | "mixed" (how the videos are made: 3D animation/CGI, 2D animation or drawings, real footage, or a mix), "confidence": 0-1, "note": "5 words"}`, items.slice(0, 4).map((i: any) => i.img));
 }
 const fits = (rule: string | null, v: any) => {
+  // 'animal': any animal-facts channel counts, 3D, 2D or real footage (kids' cartoons without facts do not)
+  if (rule === 'animal') return !!v?.animal && !!v.explainer && !v.workout;
   if (!v?.animated_3d) return false;
   if (rule === 'explainer_3d') return !!v.explainer && !v.workout && !v.real_person;
   if (rule === 'animal_3d') return !!v.animal && !v.workout && !v.real_person;
@@ -436,7 +438,7 @@ async function explore(opts: { limit?: number; force?: boolean }) {
         const v = await classifyChannel(p.channel_id, isShort(n));
         const ok = fits(n?.rule ?? null, v);
         await db.from('ca_discovery').update({ status: ok ? 'added' : 'rejected', verdict: v, subscribers: subs, checked_at: new Date().toISOString() }).eq('channel_id', p.channel_id);
-        if (ok) await db.from('ca_channels').upsert({ id: p.channel_id, niche_id: p.niche_id, discovered: true, active: true }, { onConflict: 'id', ignoreDuplicates: true });
+        if (ok) await db.from('ca_channels').upsert({ id: p.channel_id, niche_id: p.niche_id, discovered: true, active: true, style: ['3d', '2d', 'real', 'mixed'].includes(v.style) ? v.style : null }, { onConflict: 'id', ignoreDuplicates: true });
         out.checked.push({ id: p.channel_id, title: p.title, ok });
         await sleep(2500);
       } catch (e) { out.checked.push({ id: p.channel_id, error: (e as Error).message.slice(0, 120) }); if (/Gemini failed/.test((e as Error).message)) break; }
