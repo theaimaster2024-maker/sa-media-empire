@@ -130,6 +130,7 @@ const PAGES={
   library:{t:'Library',i:'ti-books',g:'Workspace',all:1},
   competitors:{t:'Competitor Radar',i:'ti-radar-2',g:'Workspace',all:1},
   feed:{t:'Video Feed',i:'ti-player-play',g:'Workspace',all:1},
+  trending:{t:'Trending Niches',i:'ti-flame',g:'Workspace',all:1},
   notebook:{t:'Topic Notebook',i:'ti-notebook',g:'Workspace',all:1},
   comments:{t:'Blog comments',i:'ti-message-circle',g:'Workspace',owner:1},
   notes:{t:'Private notes',i:'ti-lock',g:'Workspace',owner:1},
@@ -158,7 +159,7 @@ async function route(){
   const v=$('#view');
   try{
     if(pg==='channel'&&arg)return renderChannel(arg);
-    ({home:renderHome,system:()=>arg?renderPerson(arg):renderSystem(),chat:renderChat,team:renderTeam,dashboard:()=>{renderDashboard();apInbox();if(typeof siteStats==='function')siteStats('dash')},hisab:renderHisab,transactions:renderTransactions,channels:renderChannels,partners:renderPartners,subscriptions:renderSubs,reports:renderReports,uploads:renderUploads,voice:renderVoice,library:renderLibrary,competitors:renderCompetitors,feed:renderFeed,notebook:renderNotebook,comments:renderBlogComments,notes:renderNotes,settings:()=>{renderSettings();if(typeof siteStats==='function')siteStats('full')}})[key]();
+    ({home:renderHome,system:()=>arg?renderPerson(arg):renderSystem(),chat:renderChat,team:renderTeam,dashboard:()=>{renderDashboard();apInbox();if(typeof siteStats==='function')siteStats('dash')},hisab:renderHisab,transactions:renderTransactions,channels:renderChannels,partners:renderPartners,subscriptions:renderSubs,reports:renderReports,uploads:renderUploads,voice:renderVoice,library:renderLibrary,competitors:renderCompetitors,feed:renderFeed,trending:renderTrending,notebook:renderNotebook,comments:renderBlogComments,notes:renderNotes,settings:()=>{renderSettings();if(typeof siteStats==='function')siteStats('full')}})[key]();
   }catch(e){console.error(e);v.innerHTML=errorBox(e.message)}
 }
 function errorBox(msg){return `<div class="glass card empty"><i class="ti ti-alert-circle"></i><b>Something didn’t load</b>${esc(msg)}<div style="margin-top:14px"><button class="btn btn-ghost" onclick="refresh()">Try again</button></div></div>`}
