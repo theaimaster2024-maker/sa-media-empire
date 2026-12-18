@@ -103,14 +103,19 @@ function crInsight(id, extra = '') {
   const sec = (t, a) => a?.length ? `<div><h4>${t}</h4><ul>${a.map((y) => `<li>${esc(y)}</li>`).join('')}</ul></div>` : '';
   return `<div class="cr-ins"><div class="cr-lead">${esc(r.summary)}</div>${sec('What viewers want', r.wants)}${sec('Repeated questions', r.questions)}${sec('Complaints', r.complaints)}${sec('What they loved', r.praise)}${sec('Ideas for us', r.ideas)}${extra}</div>`;
 }
+/* A radar row with its channel's name, avatar and typical views filled in (for cards and the Shorts player). */
+function crEnrich(x, chs) {
+  const D2 = CR.data; chs ||= Object.fromEntries((D2.channels || []).map((c) => [c.id, c]));
+  const c = chs[x.channel_id] || {};
+  return { ...x, channel: x.channel ?? c.title, channel_thumb: x.channel_thumb ?? c.thumb, median: x.median ?? c.median ?? (crShort() ? c.median_short : c.median_long), has_insight: x.has_insight ?? !!D2.comments?.[x.id] };
+}
 function crRows(list, kind, total = list.length, shown = CR.shown) {
   if (!list.length) return `<div class="glass card empty">No videos match these filters.${crActive() ? ' Try removing one, or press Clear filters.' : ''}</div>`;
   const D2 = CR.data, chs = Object.fromEntries((D2.channels || []).map((c) => [c.id, c]));
   const val = (x) => kind === 'rising' ? (x.gain_7d || 0) : Math.log10(1 + (Number(x.outlier) || 0));
   const max = Math.max(...list.map(val), 0.0001);
   const cards = list.slice(0, shown).map((x, i) => {
-    const c = chs[x.channel_id] || {};
-    const v = { ...x, channel: x.channel ?? c.title, channel_thumb: x.channel_thumb ?? c.thumb, median: x.median ?? c.median ?? (crShort() ? c.median_short : c.median_long), has_insight: x.has_insight ?? !!D2.comments?.[x.id] };
+    const v = crEnrich(x, chs);
     const w = Math.max(3, val(x) / max * 100).toFixed(1);
     const bar = kind === 'rising' ? `<span class="cr-ob sun"><span><i style="width:${w}%"></i></span><b>+${crN(x.gain_7d)}</b></span>` : `<span class="cr-ob"><span><i style="width:${w}%"></i></span><b>${crX(x.outlier)}</b></span>`;
     return fdCard(v, { rank: i + 1, extra: kind === 'rising' ? bar : '' });
@@ -191,6 +196,9 @@ function crDraw() {
   const d = CR.data, tab = CR.tab, L = CR.list, note = $('#cr-note');
   if (!CR_VIDEO_TABS.includes(tab) || !L.rows) return;
   $('#cr-body').innerHTML = crRows(L.rows, tab === 'rising' ? 'rising' : tab, L.total, L.rows.length);
+  // Shorts tabs: a click on a ranked Short opens the swipe player, #1 down; more pages load as you swipe
+  if (typeof fdReelSource === 'function') fdReelSource('#cr-body .cr-grid', { list: () => { const chs = Object.fromEntries((CR.data.channels || []).map((c) => [c.id, c])); return (CR.list.rows || []).map((x) => crEnrich(x, chs)); },
+    more: async () => { if ((CR.list.rows || []).length < CR.list.total) await crList(true); } });
   const found = `${L.total.toLocaleString('en-US')} ${L.total === 1 ? 'video' : 'videos'} from ${L.channels} ${L.channels === 1 ? 'channel' : 'channels'}${crActive() || CR.q.trim() || CR.chan ? ' match your filters' : ''}. `;
   note.classList.remove('cr-warn');
   if (tab === 'hits') note.textContent = found + `${crShort() ? 'Shorts' : 'Long videos'} uploaded in the last ${CR.period === 365 ? 'year' : CR.period + ' days'}, ranked by outlier score: a video's views ÷ its channel's typical (median) views. Click a video to watch it with full analytics.`;

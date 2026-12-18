@@ -111,3 +111,49 @@
 .fd-new.yt{color:#2F5BD8;background:rgba(47,91,216,.1)}
 .fd-desc{white-space:pre-line;font-size:13px;color:var(--ink-2,#5b6472);margin:0}
 #fd-next-more .spin{margin:14px auto}
+
+/* Shorts player (YouTube Shorts style): fixed overlay, one tall video, scroll/swipe through the list */
+html.reel-open{overflow:hidden}
+.reel{position:fixed;inset:0;z-index:90;display:none;grid-template-columns:minmax(0,1fr) 340px;gap:18px;padding:18px 18px 18px 24px;background:rgba(8,18,18,.94);backdrop-filter:blur(8px);color:#fff}
+.reel.on{display:grid}
+.reel-x{position:absolute;left:18px;top:16px;z-index:3;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:22px;cursor:pointer}
+.reel-x:hover{background:rgba(255,255,255,.22)}
+.reel-main{display:flex;align-items:center;justify-content:center;gap:22px;min-width:0;min-height:0}
+.reel-stage{position:relative;height:min(calc(100vh - 36px),calc((100vw - 760px) * 16 / 9));min-height:320px;aspect-ratio:9/16;border-radius:16px;overflow:hidden;background:#000;box-shadow:0 24px 60px -20px rgba(0,0,0,.8)}
+.reel-stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.reel-stage.in-up{animation:reelUp .28s ease-out}.reel-stage.in-down{animation:reelDown .28s ease-out}
+@keyframes reelUp{from{transform:translateY(40px);opacity:.3}to{transform:none;opacity:1}}
+@keyframes reelDown{from{transform:translateY(-40px);opacity:.3}to{transform:none;opacity:1}}
+/* covers the video except YouTube's control bar, so scroll and swipe reach us; a tap pauses */
+.reel-tap{position:absolute;left:0;right:0;top:0;bottom:56px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center;color:#fff;font-size:56px}
+.reel-tap i{opacity:0;transition:opacity .2s;filter:drop-shadow(0 4px 12px rgba(0,0,0,.6))}
+.reel-tap.paused i{opacity:.9}
+.reel-rank{position:absolute;left:12px;top:12px;padding:3px 10px;border-radius:999px;background:var(--sun);color:#fff;font-weight:800;font-size:14px;pointer-events:none}
+.reel-info{width:300px;flex:none;display:flex;flex-direction:column;gap:12px}
+.reel-nav{display:flex;gap:10px}
+.reel-nav button{width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:24px;cursor:pointer}
+.reel-nav button:hover:not(:disabled){background:rgba(255,255,255,.26)}
+.reel-nav button:disabled{opacity:.35;cursor:default}
+.reel-info h2{font:600 19px/1.35 inherit;margin:0;color:#fff}
+.reel-ch{display:flex;align-items:center;gap:10px;margin:0;font-size:14px}
+.reel-ks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.reel-k{padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.08)}
+.reel-k span{display:block;font-size:11.5px;font-weight:700;color:rgba(255,255,255,.6)}
+.reel-k b{font-size:18px;font-weight:800}
+.reel-k.red b{color:#FF7B6E}.reel-k.blue b{color:#8FB0FF}
+.reel-btns{display:flex;gap:8px;flex-wrap:wrap}
+.reel-btns .btn-ghost{color:#fff;border-color:rgba(255,255,255,.3)}
+.reel-help{color:rgba(255,255,255,.55)!important;font-size:12px}
+.reel-side{min-height:0;overflow-y:auto;padding-right:4px;scrollbar-width:thin}
+.reel-side h3{margin:4px 0 10px;font-size:15px;color:#fff}
+.reel-n{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;width:100%;padding:6px;border:0;border-radius:12px;background:none;color:#fff;text-align:left;cursor:pointer}
+.reel-n:hover{background:rgba(255,255,255,.08)}
+.reel-nt{position:relative;aspect-ratio:9/16;border-radius:8px;overflow:hidden;background:#222}
+.reel-nt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.reel-nt em{position:absolute;left:4px;bottom:4px;padding:0 6px;border-radius:999px;background:var(--sun);font-style:normal;font-size:11px;font-weight:800}
+.reel-n .fd-title{color:#fff;font-size:13.5px}
+.reel-n .fd-ch,.reel-n .fd-meta{color:rgba(255,255,255,.62);font-size:12px}
+@media (max-width:1100px){.reel{grid-template-columns:1fr}.reel-side{display:none}.reel-stage{height:min(calc(100vh - 36px),calc((100vw - 380px) * 16 / 9))}}
+@media (max-width:720px){.reel{padding:0}.reel-main{display:block;height:100%}.reel-stage{height:100%;width:100%;aspect-ratio:auto;border-radius:0}
+  .reel-info{position:absolute;left:0;right:0;bottom:56px;width:auto;padding:14px 16px;background:linear-gradient(transparent,rgba(0,0,0,.75));pointer-events:none}
+  .reel-info .reel-ks,.reel-help{display:none}.reel-info .reel-btns,.reel-info .reel-nav{pointer-events:auto}.reel-nav{position:absolute;right:12px;bottom:110px;flex-direction:column}}

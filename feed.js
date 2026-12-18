@@ -93,6 +93,7 @@ async function renderFeed() {
     <div class="fd-grid" id="fd-grid"></div>
     <div class="fd-more" id="fd-more"><div class="spin"></div></div>`;
   fdBindFeed();
+  fdReelSource('#fd-grid', { list: () => FD.items, more: async () => { if (!FD.done && FD.sort !== 'live') await fdLoad(); } });
   if (FD.niche) sb.from('ca_channels').select('id,title').eq('niche_id', FD.niche).eq('active', true).order('subscribers', { ascending: false }).then(({ data }) => {
     const sel = $('#fd-chan'); if (!sel || !data) return;
     sel.insertAdjacentHTML('beforeend', data.map((c) => `<option value="${esc(c.id)}" ${FD.chan === c.id ? 'selected' : ''}>${esc(c.title || c.id)}</option>`).join(''));
@@ -370,3 +371,97 @@ async function chLoad() {
   if (list.length < 24) { CH.done = true; $('#ch-more').innerHTML = CH.items.length ? '<p class="hint">That\'s every tracked long video from this channel.</p>' : '<p class="hint">No videos yet.</p>'; }
   else { const m = $('#ch-more'); if (m && m.getBoundingClientRect().top < innerHeight + 900) chLoad(); }
 }
+
+/* Shorts player, like YouTube Shorts: one tall video at a time; scroll, swipe or arrow keys move through the list
+   in its own order (the ranking from #1 down in the Radar, the feed order in a feed tab). Up next lists what follows.
+   A page registers its list with fdReelSource(gridSelector, { list, more }); clicks on Short cards in it open here. */
+const REEL = { src: null, i: 0, el: null, lock: 0, paused: false, sources: [] };
+function fdReelSource(sel, src) { REEL.sources = REEL.sources.filter((s) => s.sel !== sel); REEL.sources.push({ sel, ...src }); }
+function fdReelBind() {
+  if (window.fdReelBound) return; window.fdReelBound = true;
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const card = e.target.closest?.('.fd-card.short'); if (!card || e.target.closest('[data-ch]')) return;
+    const src = REEL.sources.find((s) => card.closest(s.sel)); if (!src) return;
+    const grid = card.parentElement, i = [...grid.querySelectorAll(':scope > .fd-card')].indexOf(card);
+    if (i < 0 || !src.list()[i]) return;
+    e.preventDefault(); fdReelOpen(src, i);
+  });
+}
+function fdReelOpen(src, i) {
+  REEL.src = src; REEL.i = i;
+  if (!REEL.el) {
+    REEL.el = document.createElement('div'); REEL.el.className = 'reel'; REEL.el.setAttribute('role', 'dialog'); REEL.el.setAttribute('aria-modal', 'true'); REEL.el.setAttribute('aria-label', 'Shorts player');
+    document.body.appendChild(REEL.el);
+    REEL.el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-reel]'); if (!b) return;
+      const a = b.dataset.reel;
+      if (a === 'close') fdReelClose(); else if (a === 'up') fdReelGo(-1); else if (a === 'down') fdReelGo(1);
+      else if (a === 'pause') fdReelPause(); else if (a === 'full') { const id = fdReelCur().id; fdReelClose(true); location.hash = '#/feed/watch=' + encodeURIComponent(id); }
+      else if (a.startsWith('to:')) fdReelGo(+a.slice(3) - REEL.i);
+    });
+    REEL.el.addEventListener('wheel', (e) => { if (e.target.closest('.reel-side')) return; e.preventDefault(); if (Math.abs(e.deltaY) > 18) fdReelGo(e.deltaY > 0 ? 1 : -1); }, { passive: false });
+    let y0 = null;
+    REEL.el.addEventListener('touchstart', (e) => { if (!e.target.closest('.reel-side')) y0 = e.touches[0].clientY; }, { passive: true });
+    REEL.el.addEventListener('touchend', (e) => { if (y0 == null) return; const dy = e.changedTouches[0].clientY - y0; y0 = null; if (Math.abs(dy) > 50) fdReelGo(dy < 0 ? 1 : -1); }, { passive: true });
+    document.addEventListener('keydown', (e) => {
+      if (!REEL.el?.classList.contains('on')) return;
+      if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); fdReelGo(1); }
+      else if (e.key === 'ArrowUp' || e.key === 'k') { e.preventDefault(); fdReelGo(-1); }
+      else if (e.key === 'Escape') fdReelClose();
+      else if (e.key === ' ') { e.preventDefault(); fdReelPause(); }
+    });
+    addEventListener('popstate', () => { if (REEL.el?.classList.contains('on')) fdReelClose(true); });
+    addEventListener('hashchange', () => { if (REEL.el?.classList.contains('on')) fdReelClose(true); });
+  }
+  if (!REEL.el.classList.contains('on')) { history.pushState({ reel: 1 }, ''); document.documentElement.classList.add('reel-open'); }
+  REEL.el.classList.add('on');
+  fdReelDraw();
+}
+const fdReelCur = () => REEL.src.list()[REEL.i];
+function fdReelClose(fromNav) {
+  if (!REEL.el?.classList.contains('on')) return;
+  REEL.el.classList.remove('on'); REEL.el.innerHTML = ''; document.documentElement.classList.remove('reel-open');
+  if (!fromNav && history.state?.reel) history.back();
+}
+async function fdReelGo(d) {
+  const now = Date.now(); if (now - REEL.lock < 450) return; REEL.lock = now;
+  let n = REEL.i + d, list = REEL.src.list();
+  if (n >= list.length && REEL.src.more) { await REEL.src.more(); list = REEL.src.list(); }
+  if (n < 0 || n >= list.length) { REEL.el.querySelector('.reel-stage')?.animate([{ transform: `translateY(${d > 0 ? -14 : 14}px)` }, { transform: 'none' }], 240); return; }
+  REEL.i = n; fdReelDraw(d);
+  if (list.length - n < 6 && REEL.src.more) REEL.src.more(); // fetch the next page early
+}
+function fdReelPause() {
+  const f = REEL.el.querySelector('iframe'); if (!f) return;
+  REEL.paused = !REEL.paused;
+  f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: REEL.paused ? 'pauseVideo' : 'playVideo', args: [] }), '*');
+  const t = REEL.el.querySelector('.reel-tap'); if (t) { t.classList.toggle('paused', REEL.paused); t.innerHTML = `<i class="ti ti-player-${REEL.paused ? 'play' : 'pause'}-filled"></i>`; }
+}
+function fdReelDraw(dir = 0) {
+  const list = REEL.src.list(), x = list[REEL.i]; if (!x) return;
+  REEL.paused = false;
+  const st = fdStats(x), rank = REEL.i + 1, id = encodeURIComponent(x.id);
+  const kpi = (l, v, cls = '') => `<div class="reel-k ${cls}"><span>${l}</span><b>${v}</b></div>`;
+  const next = list.slice(REEL.i + 1, REEL.i + 16).map((y, k) => `<button class="reel-n" data-reel="to:${REEL.i + 1 + k}">
+      <span class="reel-nt"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/${encodeURIComponent(y.id)}/oar2.jpg" onerror="this.onerror=null;this.src='${esc(fdImg(y.thumb))}'"><em>#${REEL.i + 2 + k}</em></span>
+      <span><b class="fd-title">${esc(y.title)}</b><span class="fd-ch">${esc(y.channel || '')}</span><span class="fd-meta">${fdN(y.views)} views${Number(y.outlier) >= 2 ? ` · <em class="${fdOutTier(y.outlier)}">${fdX(y.outlier)}</em>` : ''}</span></span></button>`).join('');
+  REEL.el.innerHTML = `<button class="reel-x" data-reel="close" aria-label="Close"><i class="ti ti-x"></i></button>
+    <div class="reel-main">
+      <div class="reel-stage${dir ? (dir > 0 ? ' in-up' : ' in-down') : ''}">
+        <iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&loop=1&playlist=${id}&rel=0&modestbranding=1&playsinline=1&enablejsapi=1" title="${esc(x.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+        <button class="reel-tap" data-reel="pause" aria-label="Play or pause"><i class="ti ti-player-pause-filled"></i></button>
+        <span class="reel-rank">#${rank}</span>
+      </div>
+      <div class="reel-info">
+        <div class="reel-nav"><button data-reel="up" aria-label="Previous Short" ${REEL.i ? '' : 'disabled'}><i class="ti ti-chevron-up"></i></button><button data-reel="down" aria-label="Next Short"><i class="ti ti-chevron-down"></i></button></div>
+        <h2>${esc(x.title)}</h2>
+        <p class="reel-ch">${fdAvatar(x)}<b>${esc(x.channel || '')}</b></p>
+        <div class="reel-ks">${kpi('Views', fdN(x.views))}${x.outlier != null ? kpi('Outlier', fdX(x.outlier), fdOutTier(x.outlier)) : ''}${kpi('Views / hour', fdVph(st.vph), fdVphTier(st.vph))}${x.gain_7d != null ? kpi('New 7 days', '+' + fdN(x.gain_7d)) : ''}${x.likes != null ? kpi('Likes', fdN(x.likes)) : ''}${kpi('Uploaded', fdAgo(x.published_at))}</div>
+        <div class="reel-btns"><button class="btn btn-primary btn-sm" data-reel="full"><i class="ti ti-chart-bar"></i>Full analytics</button><a class="btn btn-ghost btn-sm" href="https://www.youtube.com/shorts/${id}" target="_blank" rel="noopener"><i class="ti ti-brand-youtube"></i>YouTube</a></div>
+        <p class="hint reel-help">Scroll, swipe or press ↑ ↓ for the next Short · Esc closes</p>
+      </div>
+    </div>
+    <aside class="reel-side"><h3>Up next</h3>${next || '<p class="hint">This is the last one in the list.</p>'}</aside>`;
+}
+fdReelBind();
