@@ -98,7 +98,7 @@ async function discover(opts: { queries?: number; charts?: boolean }) {
   for (const [i, q] of picked.entries()) {
     try {
       const j = await yt('search', { part: 'snippet', type: 'video', q, order: 'viewCount', publishedAfter: after, regionCode: 'US', relevanceLanguage: 'en',
-        maxResults: 50, ...(((cursor + i) % 2) ? { videoDuration: 'short' } : {}) }, 100);
+        maxResults: 50, videoDuration: ['medium', 'short', 'long'][(cursor + i) % 3] }, 100);
       for (const it of j.items || []) if (it.id?.videoId) found.set(it.id.videoId, { video: it.id.videoId, query: q });
     } catch (e) { errors.push(q + ': ' + (e as Error).message); if ((e as any).status === 403) break; }
   }
@@ -172,8 +172,8 @@ async function geminiImages(prompt: string, images: string[]) {
   const body = JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { maxOutputTokens: 1024, temperature: 0, responseMimeType: 'application/json' } });
   const errors: string[] = [];
   for (const key of keys) for (const m of ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview']) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(60000) }).catch(() => null);
-    if (!r || !r.ok) { errors.push(m + ' ' + r?.status); continue; }
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(35000) }).catch(() => null);
+    if (!r || !r.ok) { errors.push(m + ' ' + (r?.status ?? 'timeout')); continue; }
     const g = await r.json();
     const txt = (g.candidates?.[0]?.content?.parts || []).filter((p: any) => !p.thought).map((p: any) => p.text || '').join('');
     try { return JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); } catch { errors.push(m + ' bad json'); }
@@ -192,36 +192,42 @@ Answer ONLY JSON:
  "niche": "2-5 word specific niche name, for example Stickman survival stories or Animated what-if science",
  "category": one of ${JSON.stringify(CATEGORIES)},
  "style": "2d" | "3d" | "ai" | "stock" | "gameplay" | "text" | "real" | "mixed",
+ "english": true if the titles and videos are in English or have no spoken words (music, sounds only), false for any other language,
  "audience": "kids" | "teens" | "adults" | "all",
  "why": "one short plain sentence on why these videos get views",
  "confidence": 0-1}`, items.slice(0, 5).map((i: any) => i.img));
 }
-async function check(opts: { limit?: number; ids?: string[]; force?: boolean }) {
-  const deadline = Date.now() + 100_000;
+async function checkOne(c: any) {
+  try {
+    const v: any = await Promise.race([judge(c), new Promise((_, rej) => setTimeout(() => rej(new Error('AI check took too long')), 75_000))]);
+    const manual = c.source === 'manual';
+    const faceless = !!v?.faceless, english = v?.english !== false;
+    const upd: any = { faceless, english, niche: v?.niche || null, category: CATEGORIES.includes(v?.category) ? v.category : 'Other', style: v?.style || null, audience: v?.audience || null,
+      why: v?.why || null, confidence: num(v?.confidence), checked_at: new Date().toISOString(), check_error: null,
+      status: (faceless && english) || manual ? 'tracked' : 'not_faceless' };
+    if (upd.status === 'tracked' && !c.tracked_at) upd.tracked_at = new Date().toISOString();
+    await db.from('tn_channels').update(upd).eq('id', c.id);
+    return { id: c.id, title: c.title, faceless, tracked: upd.status === 'tracked', niche: upd.niche };
+  } catch (e) {
+    // after 3 failed tries a channel stops waiting
+    const tries = (c.check_error?.match(/^\[(\d)\]/)?.[1] ? Number(c.check_error.match(/^\[(\d)\]/)[1]) : 0) + 1;
+    await db.from('tn_channels').update({ check_error: `[${tries}] ` + (e as Error).message.slice(0, 280), checked_at: new Date().toISOString(), ...(tries >= 3 ? { status: 'error' } : {}) }).eq('id', c.id);
+    return { id: c.id, title: c.title, error: (e as Error).message };
+  }
+}
+async function check(opts: { limit?: number; ids?: string[] }) {
   let q = db.from('tn_channels').select('*');
-  q = opts.ids?.length ? q.in('id', opts.ids) : q.eq('status', 'candidate').order('found_views', { ascending: false, nullsFirst: false }).limit(Math.min(opts.limit ?? 6, 12));
+  q = opts.ids?.length ? q.in('id', opts.ids) : q.eq('status', 'candidate').order('found_views', { ascending: false, nullsFirst: false }).limit(Math.min(opts.limit ?? 8, 12));
   const { data: list } = await q;
   const done: any[] = [];
-  for (const c of list || []) {
-    if (Date.now() > deadline) break;
-    try {
-      const v = await judge(c);
-      const manual = c.source === 'manual';
-      const faceless = !!v?.faceless;
-      const upd: any = { faceless, niche: v?.niche || null, category: CATEGORIES.includes(v?.category) ? v.category : 'Other', style: v?.style || null, audience: v?.audience || null,
-        why: v?.why || null, confidence: num(v?.confidence), checked_at: new Date().toISOString(), check_error: null,
-        status: faceless || manual ? 'tracked' : 'not_faceless' };
-      if (upd.status === 'tracked' && !c.tracked_at) upd.tracked_at = new Date().toISOString();
-      await db.from('tn_channels').update(upd).eq('id', c.id);
-      if (upd.status === 'tracked') await syncChannels([c.id]).catch(() => null);
-      done.push({ id: c.id, title: c.title, faceless, niche: upd.niche });
-    } catch (e) {
-      await db.from('tn_channels').update({ check_error: (e as Error).message.slice(0, 300), checked_at: new Date().toISOString() }).eq('id', c.id);
-      done.push({ id: c.id, title: c.title, error: (e as Error).message });
-      if (/Gemini failed/.test((e as Error).message)) break;
-    }
+  // up to 8 channels at once, so a slow AI answer does not hold up the rest
+  for (const part of chunk(list || [], 8)) {
+    done.push(...await Promise.all(part.map(checkOne)));
+    if (done.some((d) => /Gemini failed: .*429/.test(d.error || ''))) break;
   }
-  const res = { action: 'check', checked: done.length, tracked: done.filter((d) => d.faceless).length, done };
+  const tracked = done.filter((d) => d.tracked).map((d) => d.id);
+  if (tracked.length) await syncChannels(tracked).catch(() => null);
+  const res = { action: 'check', checked: done.length, tracked: tracked.length, done };
   if (!opts.ids) await logRun(res);
   return res;
 }
@@ -234,9 +240,12 @@ async function playlist(id: string, n: number) {
 async function syncChannels(ids: string[]) {
   const today = dhakaDay(), now = new Date().toISOString();
   const infos = await channelInfo(ids);
+  const { data: fv } = await db.from('tn_channels').select('id,found_video').in('id', ids);
+  const foundVideo = new Map((fv || []).map((r: any) => [r.id, r.found_video]));
   for (const c of infos) {
     const row = channelRow(c);
-    const latest = await playlist('UU' + c.id.slice(2), 15);
+    // latest 30 uploads, plus the video that made us find the channel (it may be older)
+    const latest = [...new Set([...(await playlist('UU' + c.id.slice(2), 30)), foundVideo.get(c.id)].filter(Boolean))].slice(0, 50) as string[];
     const shorts = new Set(await playlist('UUSH' + c.id.slice(2), 30));
     const vids: any[] = [];
     if (latest.length) { const j = await yt('videos', { part: 'snippet,statistics,contentDetails', id: latest.join(','), maxResults: 50 }); vids.push(...(j.items || [])); }
